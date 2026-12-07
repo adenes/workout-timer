@@ -886,6 +886,8 @@ const pwa = initPWA({
   },
 });
 
+document.body.classList.toggle('is-standalone', pwa.isStandalone);
+
 el.btnInstallApp.addEventListener('click', async () => {
   const result = await pwa.promptInstall();
   if (result.outcome === 'ios-guide') {
