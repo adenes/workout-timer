@@ -230,13 +230,13 @@
         </section>
 
         <!-- Optional Round Exercises (Titles) -->
-        <section id="rounds-card" class="rounds-card" data-open="false" aria-label="Round exercises">
+        <section id="rounds-card" class="rounds-card" aria-label="Round exercises">
           <button
             type="button"
             id="btn-toggle-rounds"
             class="rounds-toggle"
-            aria-expanded="false"
-            aria-controls="rounds-panel"
+            aria-haspopup="dialog"
+            aria-controls="modal-rounds"
           >
             <div class="rounds-toggle-left">
               <span class="rounds-toggle-title">
@@ -246,17 +246,9 @@
               <span class="rounds-toggle-sub">Name each round so you know what to do next</span>
             </div>
             <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <polyline points="6 9 12 15 18 9" />
+              <polyline points="9 6 15 12 9 18" />
             </svg>
           </button>
-
-          <div id="rounds-panel" class="rounds-panel" hidden>
-            <div class="rounds-panel-toolbar">
-              <span class="rounds-hint">Shown during active &amp; rest previews</span>
-              <button type="button" id="btn-clear-rounds" class="text-link-btn" hidden>Clear all</button>
-            </div>
-            <div id="rounds-list" class="rounds-list"></div>
-          </div>
         </section>
 
         <!-- Audio Preferences -->
@@ -499,6 +491,31 @@
           <button type="button" id="btn-save-as-new" class="btn btn--secondary" hidden>Save as New Session</button>
         </div>
       </form>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       MODAL: ROUND EXERCISES
+       ================================================================ -->
+  <div id="modal-rounds" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-rounds-title" hidden>
+    <div class="sheet">
+      <div class="sheet-header">
+        <h2 id="modal-rounds-title" class="sheet-title">Round Exercises</h2>
+        <button type="button" id="btn-close-rounds" class="icon-btn icon-btn--square" aria-label="Close round exercises">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <div class="rounds-panel-toolbar">
+          <span class="rounds-hint">Shown during active &amp; rest previews</span>
+          <button type="button" id="btn-clear-rounds" class="text-link-btn" hidden>Clear all</button>
+        </div>
+        <div id="rounds-list" class="rounds-list"></div>
+        <button type="button" id="btn-rounds-done" class="btn btn--primary" style="width:100%;margin-top:6px;">Done</button>
+      </div>
     </div>
   </div>
 

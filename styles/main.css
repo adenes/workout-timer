@@ -443,12 +443,6 @@ body.is-standalone .app-shell {
   flex-shrink: 0;
 }
 
-.setup-main:has(.rounds-card[data-open="true"]) {
-  overflow-y: auto;
-  overscroll-behavior: contain;
-  -webkit-overflow-scrolling: touch;
-}
-
 .param-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
@@ -673,7 +667,7 @@ body.is-standalone .app-shell {
 
 .rounds-toggle {
   width: 100%;
-  padding: 14px 16px;
+  padding: 11px 14px;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -703,8 +697,11 @@ body.is-standalone .app-shell {
 }
 
 .rounds-toggle-sub {
-  font-size: 0.78rem;
+  font-size: 0.76rem;
   color: var(--text-secondary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .rounds-status-pill {
@@ -728,36 +725,22 @@ body.is-standalone .app-shell {
   width: 18px;
   height: 18px;
   color: var(--text-secondary);
-  transition: transform var(--duration-med) var(--ease-out);
   flex-shrink: 0;
-}
-
-.rounds-card[data-open="true"] .chevron-icon {
-  transform: rotate(180deg);
-}
-
-.rounds-panel {
-  border-top: 1px solid var(--border-subtle);
-  padding: 12px 14px 14px;
-  display: flex;
-  flex-direction: column;
-  gap: 8px;
 }
 
 .rounds-panel-toolbar {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  margin-bottom: 2px;
 }
 
 .rounds-hint {
-  font-size: 0.74rem;
+  font-size: 0.78rem;
   color: var(--text-muted);
 }
 
 .text-link-btn {
-  font-size: 0.76rem;
+  font-size: 0.78rem;
   font-weight: 600;
   color: var(--text-secondary);
   padding: 4px 8px;
@@ -773,10 +756,7 @@ body.is-standalone .app-shell {
 .rounds-list {
   display: flex;
   flex-direction: column;
-  gap: 8px;
-  max-height: 290px;
-  overflow-y: auto;
-  padding-right: 2px;
+  gap: 9px;
 }
 
 .round-row {

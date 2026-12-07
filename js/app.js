@@ -49,11 +49,13 @@ const el = {
   valCycleRest: document.getElementById('val-cycle-rest'),
   cycleRestCard: document.getElementById('cycle-rest-card'),
 
-  // Round titles accordion
+  // Round titles modal trigger & sheet
   roundsCard: document.getElementById('rounds-card'),
   btnToggleRounds: document.getElementById('btn-toggle-rounds'),
-  roundsPanel: document.getElementById('rounds-panel'),
   roundsStatusPill: document.getElementById('rounds-status-pill'),
+  modalRounds: document.getElementById('modal-rounds'),
+  btnCloseRounds: document.getElementById('btn-close-rounds'),
+  btnRoundsDone: document.getElementById('btn-rounds-done'),
   roundsList: document.getElementById('rounds-list'),
   btnClearRounds: document.getElementById('btn-clear-rounds'),
 
@@ -477,7 +479,12 @@ function openModal(modalEl) {
 
 function closeModal(modalEl) {
   modalEl.hidden = true;
-  if (el.modalSessions.hidden && el.modalSave.hidden && el.modalIosInstall.hidden) {
+  if (
+    el.modalSessions.hidden &&
+    el.modalSave.hidden &&
+    el.modalRounds.hidden &&
+    el.modalIosInstall.hidden
+  ) {
     document.body.style.overflow = '';
   }
 }
@@ -779,13 +786,15 @@ el.btnTestSound.addEventListener('click', () => {
   audio.play('start_active');
 });
 
-// Round Exercises Accordion
+// Round Exercises bottom sheet
 el.btnToggleRounds.addEventListener('click', () => {
-  const isOpen = el.roundsCard.getAttribute('data-open') === 'true';
-  const nextOpen = !isOpen;
-  el.roundsCard.setAttribute('data-open', String(nextOpen));
-  el.btnToggleRounds.setAttribute('aria-expanded', String(nextOpen));
-  el.roundsPanel.hidden = !nextOpen;
+  renderRoundTitleInputs();
+  openModal(el.modalRounds);
+});
+el.btnCloseRounds.addEventListener('click', () => closeModal(el.modalRounds));
+el.btnRoundsDone.addEventListener('click', () => closeModal(el.modalRounds));
+el.modalRounds.addEventListener('click', (e) => {
+  if (e.target === el.modalRounds) closeModal(el.modalRounds);
 });
 
 el.btnClearRounds.addEventListener('click', () => {
@@ -842,6 +851,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!el.modalSave.hidden) closeModal(el.modalSave);
     if (!el.modalSessions.hidden) closeModal(el.modalSessions);
+    if (!el.modalRounds.hidden) closeModal(el.modalRounds);
     if (!el.modalIosInstall.hidden) closeModal(el.modalIosInstall);
     return;
   }
@@ -908,11 +918,11 @@ el.btnPwaUpdate.addEventListener('click', () => {
   pwa.applyUpdate();
 });
 
-// Prevent iOS rubber-band scrolling outside overflowing lists/modals
+// Prevent iOS rubber-band scrolling outside scrollable modal sheets
 document.addEventListener(
   'touchmove',
   (e) => {
-    const scrollable = e.target.closest?.('.sheet-body, .rounds-list, .setup-main');
+    const scrollable = e.target.closest?.('.sheet-body');
     if (!scrollable || scrollable.scrollHeight <= scrollable.clientHeight) {
       e.preventDefault();
     }
