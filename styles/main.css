@@ -784,13 +784,13 @@ body.is-standalone .app-shell {
 .round-input {
   flex: 1;
   min-width: 0;
-  height: 40px;
+  height: 44px;
   padding: 0 12px;
   border-radius: var(--radius-sm);
   background: var(--bg-inset);
   border: 1px solid var(--border-subtle);
   color: var(--text-primary);
-  font-size: 0.9rem;
+  font-size: 16px;
   font-weight: 500;
   transition: border-color var(--duration-fast) ease, background var(--duration-fast) ease;
 }
@@ -1615,7 +1615,7 @@ body.is-standalone .app-shell {
   background: var(--bg-inset);
   border: 1px solid var(--border-strong);
   color: var(--text-primary);
-  font-size: 0.96rem;
+  font-size: 16px;
   font-weight: 600;
 }
 

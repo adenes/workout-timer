@@ -930,6 +930,13 @@ document.addEventListener(
   { passive: false }
 );
 
+// Reset any visual viewport offset left behind by iOS keyboard dismissal
+document.addEventListener('focusout', (e) => {
+  if (e.target?.tagName === 'INPUT' || e.target?.tagName === 'TEXTAREA') {
+    window.scrollTo(0, 0);
+  }
+});
+
 // Initial render
 bindStepperButtons();
 bindDirectNumericInputs();
