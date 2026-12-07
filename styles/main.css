@@ -981,15 +981,16 @@ body.is-standalone .app-shell {
 
 .workout-view {
   justify-content: space-between;
-  gap: 16px;
+  gap: 10px;
 }
 
 .workout-topbar {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  padding: 4px 0;
+  padding: 2px 0;
 }
 
 .workout-topbar-center {
@@ -1039,21 +1040,23 @@ body.is-standalone .app-shell {
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 14px;
+  justify-content: space-evenly;
+  gap: 10px;
   flex: 1;
-  padding: 4px 0;
+  min-height: 0;
+  padding: 2px 0;
 }
 
 .phase-badge {
+  flex-shrink: 0;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 6px 16px;
+  padding: 5px 15px;
   border-radius: var(--radius-pill);
   background: var(--phase-soft);
   color: var(--phase-color);
-  font-size: 0.82rem;
+  font-size: 0.8rem;
   font-weight: 800;
   text-transform: uppercase;
   letter-spacing: 0.14em;
@@ -1061,23 +1064,29 @@ body.is-standalone .app-shell {
 }
 
 .exercise-heading {
-  font-size: clamp(1.5rem, 6.2vw, 2.1rem);
+  flex-shrink: 0;
+  font-size: clamp(1.25rem, 5vw, 1.7rem);
   font-weight: 800;
   letter-spacing: -0.025em;
   text-align: center;
-  line-height: 1.15;
+  line-height: 1.2;
   color: var(--text-primary);
-  min-height: 1.2em;
+  height: 2.4em;
   max-width: 100%;
   padding: 0 8px;
   word-break: break-word;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
 }
 
 /* Circular Progress Ring */
 .ring-wrapper {
   position: relative;
-  width: min(76vw, 296px);
-  height: min(76vw, 296px);
+  flex-shrink: 0;
+  width: min(68vw, 31dvh, 272px);
+  height: min(68vw, 31dvh, 272px);
   display: grid;
   place-items: center;
 }
@@ -1112,12 +1121,12 @@ body.is-standalone .app-shell {
   align-items: center;
   justify-content: center;
   text-align: center;
-  gap: 6px;
+  gap: 5px;
 }
 
 .countdown-digits {
   font-family: var(--font-display);
-  font-size: clamp(4.2rem, 19vw, 5.4rem);
+  font-size: clamp(3.5rem, min(16.5vw, 8.8dvh), 4.9rem);
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.03em;
@@ -1146,7 +1155,7 @@ body.is-standalone .app-shell {
   display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 0.84rem;
+  font-size: 0.82rem;
   font-weight: 600;
   color: var(--text-secondary);
   font-variant-numeric: tabular-nums;
@@ -1158,8 +1167,9 @@ body.is-standalone .app-shell {
 
 /* Up Next Bar */
 .up-next-card {
+  flex-shrink: 0;
   width: 100%;
-  padding: 13px 16px;
+  padding: 11px 14px;
   border-radius: var(--radius-md);
   background: linear-gradient(180deg, var(--bg-surface-top), var(--bg-surface));
   border: 1px solid var(--border-subtle);
@@ -1186,7 +1196,7 @@ body.is-standalone .app-shell {
 }
 
 .up-next-title {
-  font-size: 0.96rem;
+  font-size: 0.94rem;
   font-weight: 700;
   color: var(--text-primary);
   white-space: nowrap;
@@ -1196,7 +1206,7 @@ body.is-standalone .app-shell {
 
 .up-next-duration {
   font-family: var(--font-display);
-  font-size: 1.15rem;
+  font-size: 1.12rem;
   font-weight: 700;
   font-variant-numeric: tabular-nums;
   color: var(--text-secondary);
@@ -1205,10 +1215,11 @@ body.is-standalone .app-shell {
 
 /* Overall Workout Progress */
 .overall-progress {
+  flex-shrink: 0;
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 7px;
+  gap: 6px;
 }
 
 .overall-bar-track {
@@ -1239,16 +1250,17 @@ body.is-standalone .app-shell {
 
 /* Playback Controls Dock */
 .controls-dock {
+  flex-shrink: 0;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 20px;
-  padding: 6px 0 8px;
+  padding: 2px 0 4px;
 }
 
 .ctrl-btn {
-  width: 58px;
-  height: 58px;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
   background: linear-gradient(180deg, var(--bg-surface-top), var(--bg-surface));
   border: 1px solid var(--border-strong);
@@ -1274,13 +1286,13 @@ body.is-standalone .app-shell {
 }
 
 .ctrl-btn svg {
-  width: 24px;
-  height: 24px;
+  width: 22px;
+  height: 22px;
 }
 
 .ctrl-btn--primary {
-  width: 78px;
-  height: 78px;
+  width: 72px;
+  height: 72px;
   background: var(--phase-color);
   border: none;
   color: #fff;
@@ -1294,8 +1306,8 @@ body.is-standalone .app-shell {
 }
 
 .ctrl-btn--primary svg {
-  width: 30px;
-  height: 30px;
+  width: 28px;
+  height: 28px;
 }
 
 /* ==========================================================================
