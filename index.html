@@ -443,14 +443,51 @@
     <div class="sheet">
       <div class="sheet-header">
         <h2 id="modal-sessions-title" class="sheet-title">Saved Sessions</h2>
-        <button type="button" id="btn-close-sessions" class="icon-btn icon-btn--square" aria-label="Close saved sessions">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-            <line x1="18" y1="6" x2="6" y2="18" />
-            <line x1="6" y1="6" x2="18" y2="18" />
-          </svg>
-        </button>
+        <div class="sheet-header-actions">
+          <button
+            type="button"
+            id="btn-toggle-organize"
+            class="icon-btn icon-btn--compact"
+            aria-pressed="false"
+          >
+            Organize
+          </button>
+          <button type="button" id="btn-close-sessions" class="icon-btn icon-btn--square" aria-label="Close saved sessions">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <line x1="18" y1="6" x2="6" y2="18" />
+              <line x1="6" y1="6" x2="18" y2="18" />
+            </svg>
+          </button>
+        </div>
       </div>
       <div class="sheet-body">
+        <div class="sessions-toolbar">
+          <button type="button" id="btn-new-folder" class="toolbar-pill-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+              <line x1="12" y1="11" x2="12" y2="17" />
+              <line x1="9" y1="14" x2="15" y2="14" />
+            </svg>
+            <span>New Folder</span>
+          </button>
+          <span id="organize-hint" class="organize-hint" hidden>Reorder or move sessions</span>
+        </div>
+
+        <form id="form-new-folder" class="inline-folder-form" hidden>
+          <input
+            type="text"
+            id="input-new-folder-name"
+            class="text-input inline-folder-input"
+            maxlength="48"
+            placeholder="Folder name (e.g. Upper Body)"
+            aria-label="New folder name"
+            autocomplete="off"
+            required
+          />
+          <button type="submit" id="btn-create-folder-submit" class="inline-form-btn inline-form-btn--primary">Add</button>
+          <button type="button" id="btn-create-folder-cancel" class="inline-form-btn">Cancel</button>
+        </form>
+
         <div id="sessions-list" class="sessions-list"></div>
       </div>
     </div>
@@ -482,6 +519,11 @@
             required
             autocomplete="off"
           />
+        </div>
+
+        <div id="save-folder-group" class="field-group" hidden>
+          <label for="select-session-folder" class="field-label">Folder</label>
+          <select id="select-session-folder" class="text-input select-input"></select>
         </div>
 
         <div id="save-summary-box" class="save-summary-box"></div>

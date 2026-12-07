@@ -99,13 +99,21 @@ const el = {
 
   // Modals
   modalSessions: document.getElementById('modal-sessions'),
+  btnToggleOrganize: document.getElementById('btn-toggle-organize'),
   btnCloseSessions: document.getElementById('btn-close-sessions'),
+  btnNewFolder: document.getElementById('btn-new-folder'),
+  organizeHint: document.getElementById('organize-hint'),
+  formNewFolder: document.getElementById('form-new-folder'),
+  inputNewFolderName: document.getElementById('input-new-folder-name'),
+  btnCreateFolderCancel: document.getElementById('btn-create-folder-cancel'),
   sessionsList: document.getElementById('sessions-list'),
 
   modalSave: document.getElementById('modal-save'),
   btnCloseSave: document.getElementById('btn-close-save'),
   formSaveSession: document.getElementById('form-save-session'),
   inputSessionName: document.getElementById('input-session-name'),
+  saveFolderGroup: document.getElementById('save-folder-group'),
+  selectSessionFolder: document.getElementById('select-session-folder'),
   saveSummaryBox: document.getElementById('save-summary-box'),
   btnSavePrimary: document.getElementById('btn-save-primary'),
   btnSaveAsNew: document.getElementById('btn-save-as-new'),
@@ -127,11 +135,15 @@ const initialPrefs = storage.loadPrefs();
 const state = {
   view: 'setup', // 'setup' | 'workout' | 'complete'
   sessions: storage.listSessions(),
+  folders: storage.listFolders(),
   activeSessionId: initialDraft.activeSessionId,
   config: sanitizeConfig(initialDraft.config),
   // Keep titles cached even if user temporarily reduces rounds count
   roundTitlesCache: [...initialDraft.config.roundTitles],
   prefs: initialPrefs,
+  organizeMode: false,
+  renamingFolderId: null,
+  draggingSessionId: null,
   engine: null,
   toastTimer: null,
   pulseTimer: null,
@@ -340,14 +352,449 @@ function updateConfigField(field, newValue) {
 }
 
 // ==========================================================================
-// Rendering — Saved Sessions Modal
+// Rendering — Saved Sessions Modal (Folders, Reorder, Move)
 // ==========================================================================
 
+const ICONS = {
+  play: '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l11.02-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14z"/></svg>',
+  trash:
+    '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>',
+  up: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>',
+  down: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>',
+  edit: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 20h9"/><path d="M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>',
+  folder:
+    '<svg class="folder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>',
+  tray: '<svg class="folder-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="22 12 16 12 14 15 10 15 8 12 2 12"/><path d="M5.45 5.11 2 12v6a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2v-6l-3.45-6.89A2 2 0 0 0 16.76 4H7.24a2 2 0 0 0-1.79 1.11z"/></svg>',
+  chevron:
+    '<svg class="folder-chevron" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>',
+};
+
+function setOrganizeMode(active) {
+  state.organizeMode = Boolean(active);
+  if (!state.organizeMode) {
+    state.renamingFolderId = null;
+  }
+  el.btnToggleOrganize.textContent = state.organizeMode ? 'Done' : 'Organize';
+  el.btnToggleOrganize.setAttribute('aria-pressed', String(state.organizeMode));
+  el.btnToggleOrganize.classList.toggle('icon-btn--active', state.organizeMode);
+  el.organizeHint.hidden = !state.organizeMode;
+  renderSessionsList();
+}
+
+function getFolderNameById(folderId) {
+  if (!folderId) return 'Ungrouped';
+  return state.folders.find((f) => f.id === folderId)?.name ?? 'Ungrouped';
+}
+
+function moveSessionToFolder(session, targetFolderId, targetIndex = null) {
+  const normalizedTarget = targetFolderId || null;
+  const changedFolder = session.folderId !== normalizedTarget;
+  storage.moveSession(session.id, normalizedTarget, targetIndex);
+  if (normalizedTarget && changedFolder) {
+    storage.toggleFolderCollapsed(normalizedTarget, false);
+  }
+  renderSessionsList();
+  renderSetupSummary();
+  if (changedFolder) {
+    showToast(`Moved "${session.name}" to ${getFolderNameById(normalizedTarget)}`);
+  }
+}
+
+function createSessionItemElement(session, groupSessions, idxInGroup) {
+  const schedule = buildWorkoutSchedule(session.config);
+  const namedCount = session.config.roundTitles.filter((t) => t.trim().length > 0).length;
+  const isCurrent = session.id === state.activeSessionId;
+
+  const item = document.createElement('div');
+  item.className = `session-item${isCurrent ? ' session-item--active' : ''}${
+    state.organizeMode ? ' session-item--organizing' : ''
+  }`;
+  item.dataset.sessionId = session.id;
+  item.dataset.folderId = session.folderId ?? '';
+
+  // Desktop drag-and-drop support in Organize mode
+  if (state.organizeMode) {
+    item.draggable = true;
+    item.addEventListener('dragstart', (e) => {
+      state.draggingSessionId = session.id;
+      item.classList.add('session-item--dragging');
+      e.dataTransfer?.setData('text/plain', session.id);
+      if (e.dataTransfer) e.dataTransfer.effectAllowed = 'move';
+    });
+    item.addEventListener('dragend', () => {
+      state.draggingSessionId = null;
+      item.classList.remove('session-item--dragging');
+      el.sessionsList
+        .querySelectorAll('.session-item--drop-before, .folder-group--drop-target')
+        .forEach((node) => {
+          node.classList.remove('session-item--drop-before', 'folder-group--drop-target');
+        });
+    });
+    item.addEventListener('dragover', (e) => {
+      if (!state.draggingSessionId || state.draggingSessionId === session.id) return;
+      e.preventDefault();
+      e.stopPropagation();
+      item.classList.add('session-item--drop-before');
+    });
+    item.addEventListener('dragleave', () => {
+      item.classList.remove('session-item--drop-before');
+    });
+    item.addEventListener('drop', (e) => {
+      e.preventDefault();
+      e.stopPropagation();
+      item.classList.remove('session-item--drop-before');
+      const draggedId = state.draggingSessionId || e.dataTransfer?.getData('text/plain');
+      if (!draggedId || draggedId === session.id) return;
+      const dragged = state.sessions.find((s) => s.id === draggedId);
+      if (!dragged) return;
+      moveSessionToFolder(dragged, session.folderId, idxInGroup);
+    });
+  }
+
+  const topRow = document.createElement('div');
+  topRow.className = 'session-item-top';
+
+  const mainBtn = document.createElement(state.organizeMode ? 'div' : 'button');
+  mainBtn.className = 'session-item-main';
+  if (!state.organizeMode) {
+    mainBtn.type = 'button';
+    mainBtn.setAttribute('aria-label', `Load session ${session.name}`);
+    mainBtn.addEventListener('click', () => {
+      loadSession(session);
+      closeModal(el.modalSessions);
+      showToast(`Loaded "${session.name}"`);
+    });
+  }
+
+  const nameEl = document.createElement('span');
+  nameEl.className = 'session-item-name';
+  nameEl.textContent = session.name;
+
+  const specsEl = document.createElement('span');
+  specsEl.className = 'session-item-specs';
+  specsEl.textContent =
+    `${formatDuration(session.config.activeSeconds)} work · ` +
+    `${formatDuration(session.config.restSeconds)} rest · ` +
+    `${session.config.rounds}×${session.config.cycles} · ` +
+    `${formatDuration(schedule.totalSeconds)}`;
+
+  mainBtn.append(nameEl, specsEl);
+
+  if (!state.organizeMode && (namedCount > 0 || isCurrent)) {
+    const tagsEl = document.createElement('div');
+    tagsEl.className = 'session-item-tags';
+    if (isCurrent) {
+      const currentTag = document.createElement('span');
+      currentTag.className = 'session-tag';
+      currentTag.textContent = 'Current';
+      tagsEl.appendChild(currentTag);
+    }
+    if (namedCount > 0) {
+      const exTag = document.createElement('span');
+      exTag.className = 'session-tag';
+      exTag.textContent = `${namedCount} named ${namedCount === 1 ? 'exercise' : 'exercises'}`;
+      tagsEl.appendChild(exTag);
+    }
+    mainBtn.appendChild(tagsEl);
+  }
+
+  const actions = document.createElement('div');
+  actions.className = 'session-item-actions';
+
+  if (state.organizeMode) {
+    const upBtn = document.createElement('button');
+    upBtn.type = 'button';
+    upBtn.className = 'session-action-btn';
+    upBtn.setAttribute('aria-label', `Move ${session.name} up`);
+    upBtn.title = 'Move up';
+    upBtn.disabled = idxInGroup === 0;
+    upBtn.innerHTML = ICONS.up;
+    upBtn.addEventListener('click', () => {
+      storage.reorderSession(session.id, -1);
+      renderSessionsList();
+    });
+
+    const downBtn = document.createElement('button');
+    downBtn.type = 'button';
+    downBtn.className = 'session-action-btn';
+    downBtn.setAttribute('aria-label', `Move ${session.name} down`);
+    downBtn.title = 'Move down';
+    downBtn.disabled = idxInGroup >= groupSessions.length - 1;
+    downBtn.innerHTML = ICONS.down;
+    downBtn.addEventListener('click', () => {
+      storage.reorderSession(session.id, 1);
+      renderSessionsList();
+    });
+
+    const delBtn = document.createElement('button');
+    delBtn.type = 'button';
+    delBtn.className = 'session-action-btn session-action-btn--delete';
+    delBtn.setAttribute('aria-label', `Delete ${session.name}`);
+    delBtn.title = 'Delete session';
+    delBtn.innerHTML = ICONS.trash;
+    delBtn.addEventListener('click', () => {
+      storage.deleteSession(session.id);
+      if (state.activeSessionId === session.id) {
+        state.activeSessionId = null;
+        persistDraft();
+      }
+      renderSessionsList();
+      renderSetupSummary();
+      showToast(`Deleted "${session.name}"`);
+    });
+
+    actions.append(upBtn, downBtn, delBtn);
+  } else {
+    const playBtn = document.createElement('button');
+    playBtn.type = 'button';
+    playBtn.className = 'session-action-btn session-action-btn--play';
+    playBtn.setAttribute('aria-label', `Start ${session.name} immediately`);
+    playBtn.title = 'Start now';
+    playBtn.innerHTML = ICONS.play;
+    playBtn.addEventListener('click', () => {
+      loadSession(session);
+      closeModal(el.modalSessions);
+      startWorkout();
+    });
+    actions.append(playBtn);
+  }
+
+  topRow.append(mainBtn, actions);
+  item.append(topRow);
+
+  // One-tap mobile-friendly folder move picker when in Organize mode & folders exist
+  if (state.organizeMode && state.folders.length > 0) {
+    const moveRow = document.createElement('div');
+    moveRow.className = 'session-move-row';
+
+    const label = document.createElement('label');
+    label.className = 'session-move-label';
+    const selectId = `move-folder-${session.id}`;
+    label.setAttribute('for', selectId);
+    label.textContent = 'Folder';
+
+    const select = document.createElement('select');
+    select.id = selectId;
+    select.className = 'folder-move-select';
+    select.setAttribute('aria-label', `Move ${session.name} to folder`);
+
+    const rootOpt = document.createElement('option');
+    rootOpt.value = '';
+    rootOpt.textContent = 'Ungrouped';
+    select.appendChild(rootOpt);
+
+    for (const folder of state.folders) {
+      const opt = document.createElement('option');
+      opt.value = folder.id;
+      opt.textContent = folder.name;
+      select.appendChild(opt);
+    }
+
+    select.value = session.folderId ?? '';
+    select.addEventListener('change', (e) => {
+      moveSessionToFolder(session, e.target.value || null);
+    });
+
+    moveRow.append(label, select);
+    item.append(moveRow);
+  }
+
+  return item;
+}
+
+function attachFolderDropHandlers(groupEl, targetFolderId) {
+  if (!state.organizeMode) return;
+  groupEl.addEventListener('dragover', (e) => {
+    if (!state.draggingSessionId) return;
+    e.preventDefault();
+    groupEl.classList.add('folder-group--drop-target');
+  });
+  groupEl.addEventListener('dragleave', (e) => {
+    if (!groupEl.contains(e.relatedTarget)) {
+      groupEl.classList.remove('folder-group--drop-target');
+    }
+  });
+  groupEl.addEventListener('drop', (e) => {
+    e.preventDefault();
+    groupEl.classList.remove('folder-group--drop-target');
+    const draggedId = state.draggingSessionId || e.dataTransfer?.getData('text/plain');
+    if (!draggedId) return;
+    const dragged = state.sessions.find((s) => s.id === draggedId);
+    if (!dragged) return;
+    moveSessionToFolder(dragged, targetFolderId);
+  });
+}
+
+function createFolderGroupElement(folder, folderSessions, folderIdx, totalFolders) {
+  const group = document.createElement('div');
+  group.className = 'folder-group';
+  group.dataset.folderId = folder.id;
+  group.dataset.collapsed = String(folder.collapsed);
+  attachFolderDropHandlers(group, folder.id);
+
+  const header = document.createElement('div');
+  header.className = 'folder-header';
+
+  if (state.organizeMode && state.renamingFolderId === folder.id) {
+    const renameForm = document.createElement('form');
+    renameForm.className = 'inline-folder-form';
+    renameForm.style.width = '100%';
+
+    const input = document.createElement('input');
+    input.type = 'text';
+    input.className = 'text-input inline-folder-input';
+    input.maxLength = 48;
+    input.value = folder.name;
+    input.setAttribute('aria-label', `Rename folder ${folder.name}`);
+    input.required = true;
+
+    const saveBtn = document.createElement('button');
+    saveBtn.type = 'submit';
+    saveBtn.className = 'inline-form-btn inline-form-btn--primary';
+    saveBtn.textContent = 'Save';
+
+    const cancelBtn = document.createElement('button');
+    cancelBtn.type = 'button';
+    cancelBtn.className = 'inline-form-btn';
+    cancelBtn.textContent = 'Cancel';
+    cancelBtn.addEventListener('click', () => {
+      state.renamingFolderId = null;
+      renderSessionsList();
+    });
+
+    renameForm.addEventListener('submit', (e) => {
+      e.preventDefault();
+      const nextName = input.value.trim();
+      if (!nextName) return;
+      storage.renameFolder(folder.id, nextName);
+      state.renamingFolderId = null;
+      renderSessionsList();
+      showToast(`Renamed folder to "${nextName}"`);
+    });
+
+    renameForm.append(input, saveBtn, cancelBtn);
+    header.appendChild(renameForm);
+    requestAnimationFrame(() => {
+      input.focus();
+      input.select();
+    });
+  } else {
+    const toggleBtn = document.createElement('button');
+    toggleBtn.type = 'button';
+    toggleBtn.className = 'folder-toggle-btn';
+    toggleBtn.setAttribute('aria-expanded', String(!folder.collapsed));
+    toggleBtn.innerHTML = ICONS.folder;
+
+    const nameSpan = document.createElement('span');
+    nameSpan.className = 'folder-name';
+    nameSpan.textContent = folder.name;
+
+    const countSpan = document.createElement('span');
+    countSpan.className = 'badge-count';
+    countSpan.textContent = String(folderSessions.length);
+
+    toggleBtn.append(nameSpan, countSpan);
+    toggleBtn.insertAdjacentHTML('beforeend', ICONS.chevron);
+
+    toggleBtn.addEventListener('click', () => {
+      storage.toggleFolderCollapsed(folder.id);
+      renderSessionsList();
+    });
+
+    header.appendChild(toggleBtn);
+
+    if (state.organizeMode) {
+      const fActions = document.createElement('div');
+      fActions.className = 'folder-header-actions';
+
+      const upBtn = document.createElement('button');
+      upBtn.type = 'button';
+      upBtn.className = 'session-action-btn';
+      upBtn.setAttribute('aria-label', `Move folder ${folder.name} up`);
+      upBtn.title = 'Move folder up';
+      upBtn.disabled = folderIdx === 0;
+      upBtn.innerHTML = ICONS.up;
+      upBtn.addEventListener('click', () => {
+        storage.reorderFolder(folder.id, -1);
+        renderSessionsList();
+      });
+
+      const downBtn = document.createElement('button');
+      downBtn.type = 'button';
+      downBtn.className = 'session-action-btn';
+      downBtn.setAttribute('aria-label', `Move folder ${folder.name} down`);
+      downBtn.title = 'Move folder down';
+      downBtn.disabled = folderIdx >= totalFolders - 1;
+      downBtn.innerHTML = ICONS.down;
+      downBtn.addEventListener('click', () => {
+        storage.reorderFolder(folder.id, 1);
+        renderSessionsList();
+      });
+
+      const renameBtn = document.createElement('button');
+      renameBtn.type = 'button';
+      renameBtn.className = 'session-action-btn';
+      renameBtn.setAttribute('aria-label', `Rename folder ${folder.name}`);
+      renameBtn.title = 'Rename folder';
+      renameBtn.innerHTML = ICONS.edit;
+      renameBtn.addEventListener('click', () => {
+        state.renamingFolderId = folder.id;
+        renderSessionsList();
+      });
+
+      const delBtn = document.createElement('button');
+      delBtn.type = 'button';
+      delBtn.className = 'session-action-btn session-action-btn--delete';
+      delBtn.setAttribute('aria-label', `Delete folder ${folder.name}`);
+      delBtn.title = 'Delete folder';
+      delBtn.innerHTML = ICONS.trash;
+      delBtn.addEventListener('click', () => {
+        const hadSessions = folderSessions.length > 0;
+        storage.deleteFolder(folder.id);
+        renderSessionsList();
+        showToast(
+          hadSessions
+            ? `Removed "${folder.name}" (sessions kept in Ungrouped)`
+            : `Removed folder "${folder.name}"`
+        );
+      });
+
+      fActions.append(upBtn, downBtn, renameBtn, delBtn);
+      header.appendChild(fActions);
+    }
+  }
+
+  group.appendChild(header);
+
+  if (!folder.collapsed) {
+    const body = document.createElement('div');
+    body.className = 'folder-sessions';
+
+    if (folderSessions.length === 0) {
+      const hint = document.createElement('div');
+      hint.className = 'folder-empty-hint';
+      hint.textContent = state.organizeMode
+        ? 'Use Folder picker on a session (or drag here) to move it in'
+        : 'Empty folder — tap Organize to move sessions here';
+      body.appendChild(hint);
+    } else {
+      folderSessions.forEach((session, idx) => {
+        body.appendChild(createSessionItemElement(session, folderSessions, idx));
+      });
+    }
+
+    group.appendChild(body);
+  }
+
+  return group;
+}
+
 function renderSessionsList() {
+  state.folders = storage.listFolders();
   state.sessions = storage.listSessions();
   el.sessionsCountBadge.textContent = String(state.sessions.length);
 
-  if (state.sessions.length === 0) {
+  if (state.sessions.length === 0 && state.folders.length === 0) {
     el.sessionsList.innerHTML = `
       <div class="empty-state">
         <p>No saved workout sessions yet. Configure your intervals and tap <strong>Save</strong> to store presets here.</p>
@@ -366,94 +813,64 @@ function renderSessionsList() {
   }
 
   const fragment = document.createDocumentFragment();
+  const hasFolders = state.folders.length > 0;
 
-  for (const session of state.sessions) {
-    const schedule = buildWorkoutSchedule(session.config);
-    const namedCount = session.config.roundTitles.filter((t) => t.trim().length > 0).length;
-    const isCurrent = session.id === state.activeSessionId;
+  // Render folders in user-defined order
+  state.folders.forEach((folder, idx) => {
+    const folderSessions = state.sessions.filter((s) => s.folderId === folder.id);
+    fragment.appendChild(
+      createFolderGroupElement(folder, folderSessions, idx, state.folders.length)
+    );
+  });
 
-    const item = document.createElement('div');
-    item.className = `session-item${isCurrent ? ' session-item--active' : ''}`;
+  // Render ungrouped sessions (root level)
+  const ungrouped = state.sessions.filter((s) => s.folderId === null);
 
-    const mainBtn = document.createElement('button');
-    mainBtn.type = 'button';
-    mainBtn.className = 'session-item-main';
-    mainBtn.setAttribute('aria-label', `Load session ${session.name}`);
-    mainBtn.addEventListener('click', () => {
-      loadSession(session);
-      closeModal(el.modalSessions);
-      showToast(`Loaded "${session.name}"`);
-    });
+  if (hasFolders) {
+    if (ungrouped.length > 0 || state.organizeMode) {
+      const rootGroup = document.createElement('div');
+      rootGroup.className = 'folder-group folder-group--root';
+      rootGroup.dataset.folderId = '';
+      attachFolderDropHandlers(rootGroup, null);
 
-    const nameEl = document.createElement('span');
-    nameEl.className = 'session-item-name';
-    nameEl.textContent = session.name;
+      const header = document.createElement('div');
+      header.className = 'folder-header';
 
-    const specsEl = document.createElement('span');
-    specsEl.className = 'session-item-specs';
-    specsEl.textContent =
-      `${formatDuration(session.config.activeSeconds)} work · ` +
-      `${formatDuration(session.config.restSeconds)} rest · ` +
-      `${session.config.rounds}×${session.config.cycles} · ` +
-      `${formatDuration(schedule.totalSeconds)}`;
+      const labelWrap = document.createElement('div');
+      labelWrap.className = 'folder-toggle-btn';
+      labelWrap.innerHTML = ICONS.tray;
 
-    mainBtn.append(nameEl, specsEl);
+      const title = document.createElement('span');
+      title.className = 'folder-name';
+      title.textContent = 'Ungrouped';
 
-    if (namedCount > 0 || isCurrent) {
-      const tagsEl = document.createElement('div');
-      tagsEl.className = 'session-item-tags';
-      if (isCurrent) {
-        const currentTag = document.createElement('span');
-        currentTag.className = 'session-tag';
-        currentTag.textContent = 'Current';
-        tagsEl.appendChild(currentTag);
+      const count = document.createElement('span');
+      count.className = 'badge-count';
+      count.textContent = String(ungrouped.length);
+
+      labelWrap.append(title, count);
+      header.appendChild(labelWrap);
+      rootGroup.appendChild(header);
+
+      const body = document.createElement('div');
+      body.className = 'folder-sessions';
+      if (ungrouped.length === 0) {
+        const hint = document.createElement('div');
+        hint.className = 'folder-empty-hint';
+        hint.textContent = 'Move sessions here to remove them from folders';
+        body.appendChild(hint);
+      } else {
+        ungrouped.forEach((session, idx) => {
+          body.appendChild(createSessionItemElement(session, ungrouped, idx));
+        });
       }
-      if (namedCount > 0) {
-        const exTag = document.createElement('span');
-        exTag.className = 'session-tag';
-        exTag.textContent = `${namedCount} named ${namedCount === 1 ? 'exercise' : 'exercises'}`;
-        tagsEl.appendChild(exTag);
-      }
-      mainBtn.appendChild(tagsEl);
+      rootGroup.appendChild(body);
+      fragment.appendChild(rootGroup);
     }
-
-    const actions = document.createElement('div');
-    actions.className = 'session-item-actions';
-
-    const playBtn = document.createElement('button');
-    playBtn.type = 'button';
-    playBtn.className = 'session-action-btn session-action-btn--play';
-    playBtn.setAttribute('aria-label', `Start ${session.name} immediately`);
-    playBtn.title = 'Start now';
-    playBtn.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l11.02-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14z"/></svg>';
-    playBtn.addEventListener('click', () => {
-      loadSession(session);
-      closeModal(el.modalSessions);
-      startWorkout();
+  } else {
+    ungrouped.forEach((session, idx) => {
+      fragment.appendChild(createSessionItemElement(session, ungrouped, idx));
     });
-
-    const delBtn = document.createElement('button');
-    delBtn.type = 'button';
-    delBtn.className = 'session-action-btn session-action-btn--delete';
-    delBtn.setAttribute('aria-label', `Delete ${session.name}`);
-    delBtn.title = 'Delete session';
-    delBtn.innerHTML =
-      '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>';
-    delBtn.addEventListener('click', () => {
-      storage.deleteSession(session.id);
-      if (state.activeSessionId === session.id) {
-        state.activeSessionId = null;
-        persistDraft();
-      }
-      renderSessionsList();
-      renderSetupSummary();
-      showToast(`Deleted "${session.name}"`);
-    });
-
-    actions.append(playBtn, delBtn);
-    item.append(mainBtn, actions);
-    fragment.appendChild(item);
   }
 
   el.sessionsList.replaceChildren(fragment);
@@ -479,6 +896,16 @@ function openModal(modalEl) {
 
 function closeModal(modalEl) {
   modalEl.hidden = true;
+  if (modalEl === el.modalSessions) {
+    state.organizeMode = false;
+    state.renamingFolderId = null;
+    el.btnToggleOrganize.textContent = 'Organize';
+    el.btnToggleOrganize.setAttribute('aria-pressed', 'false');
+    el.btnToggleOrganize.classList.remove('icon-btn--active');
+    el.organizeHint.hidden = true;
+    el.formNewFolder.hidden = true;
+    el.inputNewFolderName.value = '';
+  }
   if (
     el.modalSessions.hidden &&
     el.modalSave.hidden &&
@@ -490,11 +917,31 @@ function closeModal(modalEl) {
 }
 
 function openSaveModal() {
+  state.folders = storage.listFolders();
   const existing = getActiveSession();
   const schedule = buildWorkoutSchedule(state.config);
   const namedCount = state.config.roundTitles.filter((t) => t.trim().length > 0).length;
 
   el.inputSessionName.value = existing ? existing.name : '';
+
+  if (state.folders.length > 0) {
+    el.saveFolderGroup.hidden = false;
+    el.selectSessionFolder.replaceChildren();
+    const noneOpt = document.createElement('option');
+    noneOpt.value = '';
+    noneOpt.textContent = 'Ungrouped';
+    el.selectSessionFolder.appendChild(noneOpt);
+    for (const folder of state.folders) {
+      const opt = document.createElement('option');
+      opt.value = folder.id;
+      opt.textContent = folder.name;
+      el.selectSessionFolder.appendChild(opt);
+    }
+    el.selectSessionFolder.value = existing?.folderId ?? '';
+  } else {
+    el.saveFolderGroup.hidden = true;
+  }
+
   el.saveSummaryBox.textContent =
     `${formatDuration(state.config.activeSeconds)} active · ` +
     `${formatDuration(state.config.restSeconds)} rest · ` +
@@ -526,10 +973,13 @@ function handleSaveSession({ asNew = false } = {}) {
 
   const existing = getActiveSession();
   const idToUse = !asNew && existing ? existing.id : undefined;
+  const folderId =
+    state.folders.length > 0 ? el.selectSessionFolder.value || null : existing?.folderId ?? null;
 
   const saved = storage.saveSession({
     id: idToUse,
     name,
+    folderId,
     config: state.config,
   });
 
@@ -810,6 +1260,31 @@ el.btnClearRounds.addEventListener('click', () => {
 el.btnOpenSessions.addEventListener('click', () => {
   renderSessionsList();
   openModal(el.modalSessions);
+});
+el.btnToggleOrganize.addEventListener('click', () => {
+  setOrganizeMode(!state.organizeMode);
+});
+el.btnNewFolder.addEventListener('click', () => {
+  const willShow = el.formNewFolder.hidden;
+  el.formNewFolder.hidden = !willShow;
+  if (willShow) {
+    el.inputNewFolderName.value = '';
+    requestAnimationFrame(() => el.inputNewFolderName.focus());
+  }
+});
+el.btnCreateFolderCancel.addEventListener('click', () => {
+  el.formNewFolder.hidden = true;
+  el.inputNewFolderName.value = '';
+});
+el.formNewFolder.addEventListener('submit', (e) => {
+  e.preventDefault();
+  const name = el.inputNewFolderName.value.trim();
+  if (!name) return;
+  const folder = storage.createFolder(name);
+  el.formNewFolder.hidden = true;
+  el.inputNewFolderName.value = '';
+  renderSessionsList();
+  showToast(`Created folder "${folder.name}"`);
 });
 el.btnCloseSessions.addEventListener('click', () => closeModal(el.modalSessions));
 el.modalSessions.addEventListener('click', (e) => {
