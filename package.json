@@ -1,0 +1,10 @@
+{
+  "name": "cadence-workout-timer",
+  "version": "1.0.0",
+  "description": "Mobile-first interval workout timer with custom round titles, saved sessions, Web Audio cues, and Screen Wake Lock.",
+  "type": "module",
+  "scripts": {
+    "dev": "python3 -m http.server 4173",
+    "test": "node --test tests/*.test.js"
+  }
+}

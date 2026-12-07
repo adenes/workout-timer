@@ -1,0 +1,493 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+  <meta name="description" content="Cadence is a straightforward mobile-friendly interval workout timer with custom round titles, saved sessions in local storage, audible cues, and screen wake lock." />
+  <meta name="theme-color" content="#111419" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="apple-mobile-web-app-title" content="Cadence" />
+  <title>Cadence — Workout Timer</title>
+  <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="manifest" href="./manifest.json" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Barlow:wght@600;700&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="./styles/main.css" />
+</head>
+<body data-phase="setup">
+  <div class="app-shell">
+    <!-- ================================================================
+         VIEW 1: SETUP
+         ================================================================ -->
+    <div id="view-setup" class="view">
+      <header class="app-header">
+        <div class="brand">
+          <div class="brand-mark" aria-hidden="true">
+            <svg viewBox="0 0 64 64" fill="none">
+              <circle cx="32" cy="34" r="19" stroke="#363c49" stroke-width="5.5" />
+              <path d="M32 15 A19 19 0 1 1 14.8 42.1" stroke="#f05a28" stroke-width="5.5" stroke-linecap="round" />
+              <line x1="32" y1="34" x2="32" y2="23" stroke="#f5f3ef" stroke-width="4" stroke-linecap="round" />
+              <circle cx="32" cy="34" r="3.2" fill="#f05a28" />
+              <line x1="25" y1="8.5" x2="39" y2="8.5" stroke="#8f96a3" stroke-width="4" stroke-linecap="round" />
+            </svg>
+          </div>
+          <div>
+            <h1 class="brand-title">Cadence</h1>
+            <p class="brand-subtitle">Workout Timer</p>
+          </div>
+        </div>
+
+        <div class="header-actions">
+          <button
+            type="button"
+            id="btn-open-sessions"
+            class="icon-btn"
+            aria-label="Open saved sessions"
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M4 6h16M4 12h16M4 18h10" />
+            </svg>
+            <span>Sessions</span>
+            <span id="sessions-count-badge" class="badge-count">0</span>
+          </button>
+
+          <button
+            type="button"
+            id="btn-toggle-sound-setup"
+            class="icon-btn icon-btn--square"
+            aria-label="Toggle sound"
+            aria-pressed="true"
+            title="Toggle sound"
+          >
+            <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+              <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+            </svg>
+            <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <line x1="23" y1="9" x2="17" y2="15" />
+              <line x1="17" y1="9" x2="23" y2="15" />
+            </svg>
+          </button>
+        </div>
+      </header>
+
+      <main class="setup-main">
+        <!-- Session Summary Banner -->
+        <section class="session-banner" aria-label="Session summary">
+          <div class="session-meta">
+            <p class="session-kicker" id="session-kicker">Saved Session</p>
+            <p class="session-name-display" id="active-session-name">Full Body HIIT</p>
+          </div>
+          <div class="session-total">
+            <p class="session-total-time" id="total-duration-display">14:05</p>
+            <p class="session-total-sub" id="total-intervals-display">12 active rounds</p>
+          </div>
+        </section>
+
+        <!-- Core 4 Parameters -->
+        <section class="param-grid" aria-label="Timer settings">
+          <!-- Active Time -->
+          <div class="param-card">
+            <div class="param-header">
+              <label for="input-active" class="param-label">
+                <span class="param-dot param-dot--active" aria-hidden="true"></span>
+                Active
+              </label>
+              <span class="param-unit">mm:ss</span>
+            </div>
+            <input
+              id="input-active"
+              class="param-value-input"
+              type="text"
+              inputmode="numeric"
+              value="0:40"
+              aria-label="Active time"
+              autocomplete="off"
+            />
+            <div class="stepper-row">
+              <button type="button" id="btn-active-dec" class="stepper-btn" data-field="activeSeconds" data-delta="-5" aria-label="Decrease active time by 5 seconds">-5s</button>
+              <button type="button" id="btn-active-inc" class="stepper-btn" data-field="activeSeconds" data-delta="5" aria-label="Increase active time by 5 seconds">+5s</button>
+            </div>
+          </div>
+
+          <!-- Rest Time -->
+          <div class="param-card">
+            <div class="param-header">
+              <label for="input-rest" class="param-label">
+                <span class="param-dot param-dot--rest" aria-hidden="true"></span>
+                Rest
+              </label>
+              <span class="param-unit">mm:ss</span>
+            </div>
+            <input
+              id="input-rest"
+              class="param-value-input"
+              type="text"
+              inputmode="numeric"
+              value="0:20"
+              aria-label="Rest time"
+              autocomplete="off"
+            />
+            <div class="stepper-row">
+              <button type="button" id="btn-rest-dec" class="stepper-btn" data-field="restSeconds" data-delta="-5" aria-label="Decrease rest time by 5 seconds">-5s</button>
+              <button type="button" id="btn-rest-inc" class="stepper-btn" data-field="restSeconds" data-delta="5" aria-label="Increase rest time by 5 seconds">+5s</button>
+            </div>
+          </div>
+
+          <!-- Rounds -->
+          <div class="param-card">
+            <div class="param-header">
+              <label for="input-rounds" class="param-label">
+                <span class="param-dot param-dot--rounds" aria-hidden="true"></span>
+                Rounds
+              </label>
+              <span class="param-unit">per cycle</span>
+            </div>
+            <input
+              id="input-rounds"
+              class="param-value-input"
+              type="text"
+              inputmode="numeric"
+              value="4"
+              aria-label="Number of rounds"
+              autocomplete="off"
+            />
+            <div class="stepper-row">
+              <button type="button" id="btn-rounds-dec" class="stepper-btn" data-field="rounds" data-delta="-1" aria-label="Decrease rounds by 1">&minus;</button>
+              <button type="button" id="btn-rounds-inc" class="stepper-btn" data-field="rounds" data-delta="1" aria-label="Increase rounds by 1">+</button>
+            </div>
+          </div>
+
+          <!-- Cycles -->
+          <div class="param-card">
+            <div class="param-header">
+              <label for="input-cycles" class="param-label">
+                <span class="param-dot param-dot--cycles" aria-hidden="true"></span>
+                Cycles
+              </label>
+              <span class="param-unit">sets</span>
+            </div>
+            <input
+              id="input-cycles"
+              class="param-value-input"
+              type="text"
+              inputmode="numeric"
+              value="3"
+              aria-label="Number of cycles"
+              autocomplete="off"
+            />
+            <div class="stepper-row">
+              <button type="button" id="btn-cycles-dec" class="stepper-btn" data-field="cycles" data-delta="-1" aria-label="Decrease cycles by 1">&minus;</button>
+              <button type="button" id="btn-cycles-inc" class="stepper-btn" data-field="cycles" data-delta="1" aria-label="Increase cycles by 1">+</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Secondary Timing Controls (Get Ready + Cycle Rest) -->
+        <section class="extras-strip" aria-label="Additional timing options">
+          <div class="mini-param">
+            <div class="mini-param-info">
+              <span class="mini-param-label">Get Ready</span>
+              <span id="val-prep" class="mini-param-val">0:05</span>
+            </div>
+            <div class="mini-stepper">
+              <button type="button" id="btn-prep-dec" class="mini-step-btn" data-field="prepSeconds" data-delta="-1" aria-label="Decrease get ready countdown by 1 second">&minus;</button>
+              <button type="button" id="btn-prep-inc" class="mini-step-btn" data-field="prepSeconds" data-delta="1" aria-label="Increase get ready countdown by 1 second">+</button>
+            </div>
+          </div>
+
+          <div id="cycle-rest-card" class="mini-param">
+            <div class="mini-param-info">
+              <span class="mini-param-label">Cycle Rest</span>
+              <span id="val-cycle-rest" class="mini-param-val">1:00</span>
+            </div>
+            <div class="mini-stepper">
+              <button type="button" id="btn-cycle-rest-dec" class="mini-step-btn" data-field="cycleRestSeconds" data-delta="-5" aria-label="Decrease rest between cycles by 5 seconds">&minus;</button>
+              <button type="button" id="btn-cycle-rest-inc" class="mini-step-btn" data-field="cycleRestSeconds" data-delta="5" aria-label="Increase rest between cycles by 5 seconds">+</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Optional Round Exercises (Titles) -->
+        <section id="rounds-card" class="rounds-card" data-open="false" aria-label="Round exercises">
+          <button
+            type="button"
+            id="btn-toggle-rounds"
+            class="rounds-toggle"
+            aria-expanded="false"
+            aria-controls="rounds-panel"
+          >
+            <div class="rounds-toggle-left">
+              <span class="rounds-toggle-title">
+                Round Exercises
+                <span id="rounds-status-pill" class="rounds-status-pill">Optional</span>
+              </span>
+              <span class="rounds-toggle-sub">Name each round so you know what to do next</span>
+            </div>
+            <svg class="chevron-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polyline points="6 9 12 15 18 9" />
+            </svg>
+          </button>
+
+          <div id="rounds-panel" class="rounds-panel" hidden>
+            <div class="rounds-panel-toolbar">
+              <span class="rounds-hint">Shown during active &amp; rest previews</span>
+              <button type="button" id="btn-clear-rounds" class="text-link-btn" hidden>Clear all</button>
+            </div>
+            <div id="rounds-list" class="rounds-list"></div>
+          </div>
+        </section>
+
+        <!-- Audio Preferences -->
+        <section class="prefs-row" aria-label="Audio preferences">
+          <label class="pref-toggle-label" for="toggle-countdown-beeps">
+            <span class="switch">
+              <input type="checkbox" id="toggle-countdown-beeps" checked />
+              <span class="switch-track" aria-hidden="true"></span>
+            </span>
+            <span>3-2-1 countdown beeps</span>
+          </label>
+          <button type="button" id="btn-test-sound" class="test-sound-btn">
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+              <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            </svg>
+            <span>Test Tone</span>
+          </button>
+        </section>
+      </main>
+
+      <!-- Bottom Sticky CTA -->
+      <footer class="setup-footer">
+        <button type="button" id="btn-open-save" class="btn btn--secondary">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z" />
+            <polyline points="17 21 17 13 7 13 7 21" />
+            <polyline points="7 3 7 8 15 8" />
+          </svg>
+          <span>Save</span>
+        </button>
+
+        <button type="button" id="btn-start-workout" class="btn btn--primary">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l11.02-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14z" />
+          </svg>
+          <span>Start Workout</span>
+        </button>
+      </footer>
+    </div>
+
+    <!-- ================================================================
+         VIEW 2: ACTIVE WORKOUT TIMER
+         ================================================================ -->
+    <div id="view-workout" class="view workout-view" hidden>
+      <header class="workout-topbar">
+        <button
+          type="button"
+          id="btn-exit-workout"
+          class="icon-btn"
+          aria-label="Stop workout and return to setup"
+        >
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="15 18 9 12 15 6" />
+          </svg>
+          <span>Stop</span>
+        </button>
+
+        <div class="workout-topbar-center">
+          <span id="workout-session-title" class="workout-session-title">Full Body HIIT</span>
+          <span id="wakelock-indicator" class="wakelock-indicator" aria-live="polite">
+            <span class="wakelock-dot" aria-hidden="true"></span>
+            <span id="wakelock-text">Screen On</span>
+          </span>
+        </div>
+
+        <button
+          type="button"
+          id="btn-toggle-sound-workout"
+          class="icon-btn icon-btn--square"
+          aria-label="Toggle sound"
+          aria-pressed="true"
+        >
+          <svg class="icon-sound-on" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <path d="M15.54 8.46a5 5 0 0 1 0 7.07" />
+            <path d="M19.07 4.93a10 10 0 0 1 0 14.14" />
+          </svg>
+          <svg class="icon-sound-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" hidden>
+            <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5" />
+            <line x1="23" y1="9" x2="17" y2="15" />
+            <line x1="17" y1="9" x2="23" y2="15" />
+          </svg>
+        </button>
+      </header>
+
+      <section class="timer-stage" aria-label="Live countdown">
+        <span id="phase-badge" class="phase-badge">Get Ready</span>
+        <h2 id="exercise-heading" class="exercise-heading">Jumping Jacks</h2>
+
+        <div class="ring-wrapper">
+          <svg class="ring-svg" viewBox="0 0 288 288" aria-hidden="true">
+            <circle class="ring-track" cx="144" cy="144" r="128" />
+            <circle id="ring-progress" class="ring-progress" cx="144" cy="144" r="128" />
+          </svg>
+          <div class="ring-inner">
+            <div id="countdown-digits" class="countdown-digits" aria-live="off">00:05</div>
+            <span id="paused-tag" class="paused-tag" hidden>Paused</span>
+            <div class="counter-pills">
+              <span id="counter-round">Round 1 / 4</span>
+              <span class="counter-sep" aria-hidden="true">&middot;</span>
+              <span id="counter-cycle">Cycle 1 / 3</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="up-next-card" aria-label="Upcoming step">
+          <div class="up-next-left">
+            <span class="up-next-label">Up Next</span>
+            <span id="up-next-title" class="up-next-title">Jumping Jacks</span>
+          </div>
+          <span id="up-next-duration" class="up-next-duration">0:40</span>
+        </div>
+      </section>
+
+      <section class="overall-progress" aria-label="Overall workout progress">
+        <div class="overall-bar-track">
+          <div id="overall-bar-fill" class="overall-bar-fill"></div>
+        </div>
+        <div class="overall-times">
+          <span id="overall-elapsed">0:00 elapsed</span>
+          <span id="overall-remaining">14:05 left</span>
+        </div>
+      </section>
+
+      <footer class="controls-dock" aria-label="Playback controls">
+        <button type="button" id="btn-prev-step" class="ctrl-btn" aria-label="Previous step">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M6 6h2v12H6zm3.5 6 8.5 6V6z" />
+          </svg>
+        </button>
+
+        <button type="button" id="btn-pause-resume" class="ctrl-btn ctrl-btn--primary" aria-label="Pause workout">
+          <svg id="icon-pause" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <rect x="6" y="4" width="4.5" height="16" rx="1.2" />
+            <rect x="13.5" y="4" width="4.5" height="16" rx="1.2" />
+          </svg>
+          <svg id="icon-play" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true" hidden>
+            <path d="M8 5.14v13.72a1 1 0 0 0 1.53.85l11.02-6.86a1 1 0 0 0 0-1.7L9.53 4.29A1 1 0 0 0 8 5.14z" />
+          </svg>
+        </button>
+
+        <button type="button" id="btn-next-step" class="ctrl-btn" aria-label="Next step">
+          <svg viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
+            <path d="M16 6h2v12h-2zM6 18l8.5-6L6 6z" />
+          </svg>
+        </button>
+      </footer>
+    </div>
+
+    <!-- ================================================================
+         VIEW 3: WORKOUT COMPLETE
+         ================================================================ -->
+    <div id="view-complete" class="view complete-view" hidden>
+      <div class="complete-emblem" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="20 6 9 17 4 12" />
+        </svg>
+      </div>
+
+      <div>
+        <h2 class="complete-heading">Workout Complete</h2>
+        <p id="complete-session-name" class="complete-subtitle">Full Body HIIT</p>
+      </div>
+
+      <div class="complete-stats">
+        <div class="stat-tile">
+          <span id="stat-total-time" class="stat-value">14:05</span>
+          <span class="stat-label">Total Time</span>
+        </div>
+        <div class="stat-tile">
+          <span id="stat-rounds" class="stat-value">12</span>
+          <span class="stat-label">Rounds</span>
+        </div>
+        <div class="stat-tile">
+          <span id="stat-cycles" class="stat-value">3</span>
+          <span class="stat-label">Cycles</span>
+        </div>
+      </div>
+
+      <div class="complete-actions">
+        <button type="button" id="btn-complete-setup" class="btn btn--secondary">Back to Setup</button>
+        <button type="button" id="btn-complete-repeat" class="btn btn--primary">Repeat</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       MODAL: SAVED SESSIONS
+       ================================================================ -->
+  <div id="modal-sessions" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-sessions-title" hidden>
+    <div class="sheet">
+      <div class="sheet-header">
+        <h2 id="modal-sessions-title" class="sheet-title">Saved Sessions</h2>
+        <button type="button" id="btn-close-sessions" class="icon-btn icon-btn--square" aria-label="Close saved sessions">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <div id="sessions-list" class="sessions-list"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       MODAL: SAVE SESSION
+       ================================================================ -->
+  <div id="modal-save" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-save-title" hidden>
+    <div class="sheet">
+      <div class="sheet-header">
+        <h2 id="modal-save-title" class="sheet-title">Save Workout Session</h2>
+        <button type="button" id="btn-close-save" class="icon-btn icon-btn--square" aria-label="Close save dialog">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <form id="form-save-session" class="sheet-body">
+        <div class="field-group">
+          <label for="input-session-name" class="field-label">Session Name</label>
+          <input
+            type="text"
+            id="input-session-name"
+            class="text-input"
+            maxlength="60"
+            placeholder="e.g. Morning HIIT 40/20"
+            required
+            autocomplete="off"
+          />
+        </div>
+
+        <div id="save-summary-box" class="save-summary-box"></div>
+
+        <div class="modal-actions">
+          <button type="submit" id="btn-save-primary" class="btn btn--primary">Save Session</button>
+          <button type="button" id="btn-save-as-new" class="btn btn--secondary" hidden>Save as New Session</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Toast feedback -->
+  <div id="toast" class="toast" role="status" aria-live="polite"></div>
+
+  <script type="module" src="./js/app.js"></script>
+</body>
+</html>

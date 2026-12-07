@@ -1,0 +1,18 @@
+{
+  "name": "Cadence — Workout Timer",
+  "short_name": "Cadence",
+  "description": "Straightforward mobile interval workout timer with custom round names, audio cues, and screen wake lock.",
+  "start_url": "./",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#13151a",
+  "theme_color": "#13151a",
+  "icons": [
+    {
+      "src": "favicon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
