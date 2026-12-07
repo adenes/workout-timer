@@ -12,7 +12,7 @@ import {
   parseDurationInput,
   sanitizeConfig,
 } from './timer-engine.js';
-import { createStorage } from './storage.js';
+import { createStorage, parseImportPayload } from './storage.js';
 import { AudioCuePlayer } from './audio.js';
 import { WakeLockManager } from './wake-lock.js';
 import { initPWA } from './pwa.js';
@@ -102,6 +102,7 @@ const el = {
   btnToggleOrganize: document.getElementById('btn-toggle-organize'),
   btnCloseSessions: document.getElementById('btn-close-sessions'),
   btnNewFolder: document.getElementById('btn-new-folder'),
+  btnOpenTransfer: document.getElementById('btn-open-transfer'),
   organizeHint: document.getElementById('organize-hint'),
   formNewFolder: document.getElementById('form-new-folder'),
   inputNewFolderName: document.getElementById('input-new-folder-name'),
@@ -117,6 +118,33 @@ const el = {
   saveSummaryBox: document.getElementById('save-summary-box'),
   btnSavePrimary: document.getElementById('btn-save-primary'),
   btnSaveAsNew: document.getElementById('btn-save-as-new'),
+
+  modalTransfer: document.getElementById('modal-transfer'),
+  btnCloseTransfer: document.getElementById('btn-close-transfer'),
+  tabExport: document.getElementById('tab-export'),
+  tabImport: document.getElementById('tab-import'),
+  panelExport: document.getElementById('panel-export'),
+  panelImport: document.getElementById('panel-import'),
+  exportSelectionCount: document.getElementById('export-selection-count'),
+  btnExportSelectAll: document.getElementById('btn-export-select-all'),
+  btnExportSelectNone: document.getElementById('btn-export-select-none'),
+  exportSessionsList: document.getElementById('export-sessions-list'),
+  btnExportCopy: document.getElementById('btn-export-copy'),
+  btnExportDownload: document.getElementById('btn-export-download'),
+  importSourceStage: document.getElementById('import-source-stage'),
+  inputImportFile: document.getElementById('input-import-file'),
+  btnImportPickFile: document.getElementById('btn-import-pick-file'),
+  inputImportJson: document.getElementById('input-import-json'),
+  importError: document.getElementById('import-error'),
+  btnImportParse: document.getElementById('btn-import-parse'),
+  importPreviewStage: document.getElementById('import-preview-stage'),
+  importSelectionCount: document.getElementById('import-selection-count'),
+  btnImportSelectAll: document.getElementById('btn-import-select-all'),
+  btnImportSelectNone: document.getElementById('btn-import-select-none'),
+  importSessionsList: document.getElementById('import-sessions-list'),
+  toggleImportOverwrite: document.getElementById('toggle-import-overwrite'),
+  btnImportBack: document.getElementById('btn-import-back'),
+  btnImportConfirm: document.getElementById('btn-import-confirm'),
 
   modalIosInstall: document.getElementById('modal-ios-install'),
   btnCloseIosInstall: document.getElementById('btn-close-ios-install'),
@@ -144,6 +172,9 @@ const state = {
   organizeMode: false,
   renamingFolderId: null,
   draggingSessionId: null,
+  exportSelectedIds: new Set(),
+  importParsed: null,
+  importSelectedIds: new Set(),
   engine: null,
   toastTimer: null,
   pulseTimer: null,
@@ -910,10 +941,262 @@ function closeModal(modalEl) {
     el.modalSessions.hidden &&
     el.modalSave.hidden &&
     el.modalRounds.hidden &&
+    el.modalTransfer.hidden &&
     el.modalIosInstall.hidden
   ) {
     document.body.style.overflow = '';
   }
+}
+
+// ==========================================================================
+// Import & Export JSON Modal
+// ==========================================================================
+
+function renderSessionChecklist({ container, folders, sessions, selectedSet, idPrefix, onChange }) {
+  if (sessions.length === 0) {
+    container.innerHTML =
+      '<div class="empty-state" style="padding:18px 10px;"><p>No sessions available.</p></div>';
+    return;
+  }
+
+  const fragment = document.createDocumentFragment();
+  const hasFolders = folders.length > 0;
+
+  const makeRow = (session) => {
+    const schedule = buildWorkoutSchedule(session.config);
+    const label = document.createElement('label');
+    label.className = 'check-row';
+    const cbId = `${idPrefix}-cb-${session.id}`;
+    label.setAttribute('for', cbId);
+
+    const cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.id = cbId;
+    cb.checked = selectedSet.has(session.id);
+    cb.addEventListener('change', () => {
+      if (cb.checked) {
+        selectedSet.add(session.id);
+      } else {
+        selectedSet.delete(session.id);
+      }
+      onChange();
+    });
+
+    const info = document.createElement('div');
+    info.className = 'check-row-info';
+
+    const name = document.createElement('span');
+    name.className = 'check-row-name';
+    name.textContent = session.name;
+
+    const specs = document.createElement('span');
+    specs.className = 'check-row-specs';
+    specs.textContent =
+      `${formatDuration(session.config.activeSeconds)} work · ` +
+      `${formatDuration(session.config.restSeconds)} rest · ` +
+      `${session.config.rounds}×${session.config.cycles} · ` +
+      `${formatDuration(schedule.totalSeconds)}`;
+
+    info.append(name, specs);
+    label.append(cb, info);
+    return label;
+  };
+
+  const makeGroup = (title, groupSessions, groupKey) => {
+    if (groupSessions.length === 0) return null;
+    const groupEl = document.createElement('div');
+    groupEl.className = 'check-group';
+
+    const headerLabel = document.createElement('label');
+    headerLabel.className = 'check-group-header';
+    const groupCbId = `${idPrefix}-grp-${groupKey}`;
+    headerLabel.setAttribute('for', groupCbId);
+
+    const groupCb = document.createElement('input');
+    groupCb.type = 'checkbox';
+    groupCb.id = groupCbId;
+    const selectedInGroup = groupSessions.filter((s) => selectedSet.has(s.id)).length;
+    groupCb.checked = selectedInGroup === groupSessions.length;
+    groupCb.indeterminate = selectedInGroup > 0 && selectedInGroup < groupSessions.length;
+
+    groupCb.addEventListener('change', () => {
+      for (const s of groupSessions) {
+        if (groupCb.checked) {
+          selectedSet.add(s.id);
+        } else {
+          selectedSet.delete(s.id);
+        }
+      }
+      onChange();
+    });
+
+    const titleSpan = document.createElement('span');
+    titleSpan.textContent = title;
+    const countSpan = document.createElement('span');
+    countSpan.className = 'badge-count';
+    countSpan.textContent = String(groupSessions.length);
+
+    headerLabel.append(groupCb, titleSpan, countSpan);
+    groupEl.appendChild(headerLabel);
+
+    for (const session of groupSessions) {
+      groupEl.appendChild(makeRow(session));
+    }
+    return groupEl;
+  };
+
+  if (hasFolders) {
+    for (const folder of folders) {
+      const groupSessions = sessions.filter((s) => s.folderId === folder.id);
+      const groupEl = makeGroup(folder.name, groupSessions, folder.id);
+      if (groupEl) fragment.appendChild(groupEl);
+    }
+    const ungrouped = sessions.filter((s) => !s.folderId);
+    const rootEl = makeGroup('Ungrouped', ungrouped, 'root');
+    if (rootEl) fragment.appendChild(rootEl);
+  } else {
+    for (const session of sessions) {
+      fragment.appendChild(makeRow(session));
+    }
+  }
+
+  container.replaceChildren(fragment);
+}
+
+function setTransferTab(tab) {
+  const isExport = tab === 'export';
+  el.tabExport.classList.toggle('segmented-tab--active', isExport);
+  el.tabImport.classList.toggle('segmented-tab--active', !isExport);
+  el.tabExport.setAttribute('aria-selected', String(isExport));
+  el.tabImport.setAttribute('aria-selected', String(!isExport));
+  el.panelExport.hidden = !isExport;
+  el.panelImport.hidden = isExport;
+}
+
+function renderExportChecklist() {
+  state.folders = storage.listFolders();
+  state.sessions = storage.listSessions();
+
+  // Keep only IDs that still exist
+  const existingIds = new Set(state.sessions.map((s) => s.id));
+  for (const id of [...state.exportSelectedIds]) {
+    if (!existingIds.has(id)) state.exportSelectedIds.delete(id);
+  }
+
+  const count = state.exportSelectedIds.size;
+  const total = state.sessions.length;
+  el.exportSelectionCount.textContent = `${count} of ${total} selected`;
+  el.btnExportCopy.disabled = count === 0;
+  el.btnExportDownload.disabled = count === 0;
+
+  renderSessionChecklist({
+    container: el.exportSessionsList,
+    folders: state.folders,
+    sessions: state.sessions,
+    selectedSet: state.exportSelectedIds,
+    idPrefix: 'export',
+    onChange: renderExportChecklist,
+  });
+}
+
+function resetImportPanel() {
+  state.importParsed = null;
+  state.importSelectedIds = new Set();
+  el.inputImportFile.value = '';
+  el.inputImportJson.value = '';
+  el.importError.hidden = true;
+  el.importError.textContent = '';
+  el.toggleImportOverwrite.checked = false;
+  el.importSourceStage.hidden = false;
+  el.importPreviewStage.hidden = true;
+}
+
+function renderImportChecklist() {
+  if (!state.importParsed) return;
+  const { folders, sessions } = state.importParsed;
+  const count = state.importSelectedIds.size;
+  const total = sessions.length;
+
+  el.importSelectionCount.textContent = `${count} of ${total} selected`;
+  el.btnImportConfirm.disabled = count === 0;
+  el.btnImportConfirm.textContent = count > 0 ? `Import (${count})` : 'Import';
+
+  renderSessionChecklist({
+    container: el.importSessionsList,
+    folders,
+    sessions,
+    selectedSet: state.importSelectedIds,
+    idPrefix: 'import',
+    onChange: renderImportChecklist,
+  });
+}
+
+function loadImportText(rawText) {
+  el.importError.hidden = true;
+  el.importError.textContent = '';
+  try {
+    const parsed = parseImportPayload(rawText);
+    state.importParsed = parsed;
+    state.importSelectedIds = new Set(parsed.sessions.map((s) => s.id));
+    el.importSourceStage.hidden = true;
+    el.importPreviewStage.hidden = false;
+    renderImportChecklist();
+  } catch (err) {
+    el.importError.textContent = err?.message || 'Could not parse JSON.';
+    el.importError.hidden = false;
+  }
+}
+
+function openTransferModal(initialTab = 'export') {
+  state.folders = storage.listFolders();
+  state.sessions = storage.listSessions();
+  state.exportSelectedIds = new Set(state.sessions.map((s) => s.id));
+  renderExportChecklist();
+  resetImportPanel();
+  setTransferTab(initialTab);
+  openModal(el.modalTransfer);
+}
+
+function getSelectedExportJson() {
+  const payload = storage.exportData([...state.exportSelectedIds]);
+  return JSON.stringify(payload, null, 2);
+}
+
+function downloadJsonFile(jsonText, filename) {
+  const blob = new Blob([jsonText], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1500);
+}
+
+async function copyTextToClipboard(text) {
+  if (navigator.clipboard?.writeText) {
+    try {
+      await navigator.clipboard.writeText(text);
+      return true;
+    } catch {
+      // Fall back to execCommand below
+    }
+  }
+  const ta = document.createElement('textarea');
+  ta.value = text;
+  ta.setAttribute('readonly', '');
+  ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none;';
+  document.body.appendChild(ta);
+  ta.select();
+  let copied = false;
+  try {
+    copied = document.execCommand('copy');
+  } catch {
+    copied = false;
+  }
+  ta.remove();
+  return copied;
 }
 
 function openSaveModal() {
@@ -1305,6 +1588,89 @@ el.btnSaveAsNew.addEventListener('click', () => {
   handleSaveSession({ asNew: true });
 });
 
+// Import & Export modal
+el.btnOpenTransfer.addEventListener('click', () => {
+  openTransferModal('export');
+});
+el.btnCloseTransfer.addEventListener('click', () => closeModal(el.modalTransfer));
+el.modalTransfer.addEventListener('click', (e) => {
+  if (e.target === el.modalTransfer) closeModal(el.modalTransfer);
+});
+el.tabExport.addEventListener('click', () => setTransferTab('export'));
+el.tabImport.addEventListener('click', () => setTransferTab('import'));
+
+el.btnExportSelectAll.addEventListener('click', () => {
+  state.exportSelectedIds = new Set(state.sessions.map((s) => s.id));
+  renderExportChecklist();
+});
+el.btnExportSelectNone.addEventListener('click', () => {
+  state.exportSelectedIds = new Set();
+  renderExportChecklist();
+});
+el.btnExportCopy.addEventListener('click', async () => {
+  if (state.exportSelectedIds.size === 0) return;
+  const jsonText = getSelectedExportJson();
+  const ok = await copyTextToClipboard(jsonText);
+  const count = state.exportSelectedIds.size;
+  showToast(
+    ok
+      ? `Copied ${count} ${count === 1 ? 'session' : 'sessions'} as JSON`
+      : 'Could not copy to clipboard'
+  );
+});
+el.btnExportDownload.addEventListener('click', () => {
+  if (state.exportSelectedIds.size === 0) return;
+  const jsonText = getSelectedExportJson();
+  const stamp = new Date().toISOString().slice(0, 10);
+  downloadJsonFile(jsonText, `cadence-workouts-${stamp}.json`);
+  const count = state.exportSelectedIds.size;
+  showToast(`Exported ${count} ${count === 1 ? 'session' : 'sessions'}`);
+});
+
+el.btnImportPickFile.addEventListener('click', () => {
+  el.inputImportFile.click();
+});
+el.inputImportFile.addEventListener('change', async (e) => {
+  const file = e.target.files?.[0];
+  if (!file) return;
+  try {
+    const text = await file.text();
+    el.inputImportJson.value = text;
+    loadImportText(text);
+  } catch {
+    el.importError.textContent = 'Could not read the selected file.';
+    el.importError.hidden = false;
+  }
+});
+el.btnImportParse.addEventListener('click', () => {
+  loadImportText(el.inputImportJson.value);
+});
+el.btnImportSelectAll.addEventListener('click', () => {
+  if (!state.importParsed) return;
+  state.importSelectedIds = new Set(state.importParsed.sessions.map((s) => s.id));
+  renderImportChecklist();
+});
+el.btnImportSelectNone.addEventListener('click', () => {
+  state.importSelectedIds = new Set();
+  renderImportChecklist();
+});
+el.btnImportBack.addEventListener('click', () => {
+  el.importSourceStage.hidden = false;
+  el.importPreviewStage.hidden = true;
+});
+el.btnImportConfirm.addEventListener('click', () => {
+  if (!state.importParsed || state.importSelectedIds.size === 0) return;
+  const result = storage.importData(state.importParsed, {
+    selectedIds: [...state.importSelectedIds],
+    overwriteExisting: el.toggleImportOverwrite.checked,
+  });
+  renderSessionsList();
+  renderSetupSummary();
+  closeModal(el.modalTransfer);
+  const n = result.importedCount;
+  showToast(`Imported ${n} ${n === 1 ? 'session' : 'sessions'}`);
+});
+
 // Start / Workout / Complete actions
 el.btnStartWorkout.addEventListener('click', startWorkout);
 el.btnExitWorkout.addEventListener('click', exitWorkout);
@@ -1324,6 +1690,10 @@ el.btnCompleteRepeat.addEventListener('click', startWorkout);
 // Keyboard shortcuts (desktop convenience)
 document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
+    if (!el.modalTransfer.hidden) {
+      closeModal(el.modalTransfer);
+      return;
+    }
     if (!el.modalSave.hidden) closeModal(el.modalSave);
     if (!el.modalSessions.hidden) closeModal(el.modalSessions);
     if (!el.modalRounds.hidden) closeModal(el.modalRounds);
@@ -1393,11 +1763,11 @@ el.btnPwaUpdate.addEventListener('click', () => {
   pwa.applyUpdate();
 });
 
-// Prevent iOS rubber-band scrolling outside scrollable modal sheets
+// Prevent iOS rubber-band scrolling outside scrollable modal sheets/lists
 document.addEventListener(
   'touchmove',
   (e) => {
-    const scrollable = e.target.closest?.('.sheet-body');
+    const scrollable = e.target.closest?.('.sheet-body, .transfer-checklist, .json-textarea');
     if (!scrollable || scrollable.scrollHeight <= scrollable.clientHeight) {
       e.preventDefault();
     }

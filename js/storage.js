@@ -380,6 +380,128 @@ export function createStorage(backingStore = getDefaultStorage()) {
   }
 
   // ------------------------------------------------------------------------
+  // Export & Import (All or Selected Sessions in JSON)
+  // ------------------------------------------------------------------------
+
+  function exportData(selectedSessionIds = null) {
+    const allFolders = listFolders();
+    const allSessions = listSessions();
+
+    let sessionsToExport = allSessions;
+    let foldersToExport = allFolders;
+
+    if (selectedSessionIds !== null && selectedSessionIds !== undefined) {
+      const idSet = new Set(selectedSessionIds);
+      sessionsToExport = allSessions.filter((s) => idSet.has(s.id));
+      const usedFolderIds = new Set(
+        sessionsToExport.map((s) => s.folderId).filter(Boolean)
+      );
+      foldersToExport = allFolders.filter((f) => usedFolderIds.has(f.id));
+    }
+
+    return {
+      app: 'cadence-workout-timer',
+      version: 1,
+      exportedAt: new Date().toISOString(),
+      folders: foldersToExport.map((f, idx) => ({
+        id: f.id,
+        name: f.name,
+        order: idx,
+      })),
+      sessions: sessionsToExport.map((s) => ({
+        id: s.id,
+        name: s.name,
+        folderId: s.folderId,
+        order: s.order,
+        config: sanitizeConfig(s.config),
+      })),
+    };
+  }
+
+  function importData(parsedPayload, { selectedIds = null, overwriteExisting = false } = {}) {
+    const payload =
+      typeof parsedPayload === 'string'
+        ? parseImportPayload(parsedPayload)
+        : parseImportPayload(parsedPayload);
+
+    const idFilter =
+      selectedIds !== null && selectedIds !== undefined ? new Set(selectedIds) : null;
+    const chosenSessions = idFilter
+      ? payload.sessions.filter((s) => idFilter.has(s.id))
+      : payload.sessions;
+
+    if (chosenSessions.length === 0) {
+      return { importedCount: 0, updatedCount: 0, createdFoldersCount: 0 };
+    }
+
+    // Resolve or create referenced folders (deduplicating by id or case-insensitive name)
+    const existingFolders = listFolders();
+    const folderIdMap = new Map();
+    const usedImportedFolderIds = new Set(
+      chosenSessions.map((s) => s.folderId).filter(Boolean)
+    );
+
+    let createdFoldersCount = 0;
+    for (const impFolder of payload.folders) {
+      if (!usedImportedFolderIds.has(impFolder.id)) continue;
+
+      const byId = existingFolders.find((f) => f.id === impFolder.id);
+      if (byId) {
+        folderIdMap.set(impFolder.id, byId.id);
+        continue;
+      }
+      const lower = impFolder.name.toLowerCase();
+      const byName = existingFolders.find((f) => f.name.toLowerCase() === lower);
+      if (byName) {
+        folderIdMap.set(impFolder.id, byName.id);
+        continue;
+      }
+
+      const created = createFolder(impFolder.name);
+      existingFolders.push(created);
+      folderIdMap.set(impFolder.id, created.id);
+      createdFoldersCount++;
+    }
+
+    const sessions = listSessions();
+    let importedCount = 0;
+    let updatedCount = 0;
+    const now = Date.now();
+
+    for (const imp of chosenSessions) {
+      const targetFolderId = imp.folderId ? folderIdMap.get(imp.folderId) ?? null : null;
+      const existingIdx = sessions.findIndex((s) => s.id === imp.id);
+
+      if (existingIdx >= 0 && overwriteExisting) {
+        sessions[existingIdx] = {
+          ...sessions[existingIdx],
+          name: imp.name,
+          folderId: targetFolderId,
+          config: sanitizeConfig(imp.config),
+          updatedAt: now,
+        };
+        updatedCount++;
+        importedCount++;
+      } else {
+        const finalId = existingIdx >= 0 ? makeId('session') : imp.id;
+        const groupCount = sessions.filter((s) => s.folderId === targetFolderId).length;
+        sessions.push({
+          id: finalId,
+          name: imp.name,
+          folderId: targetFolderId,
+          order: groupCount,
+          config: sanitizeConfig(imp.config),
+          updatedAt: now,
+        });
+        importedCount++;
+      }
+    }
+
+    writeJson(KEYS.SESSIONS, normalizeSessionOrders(sessions));
+    return { importedCount, updatedCount, createdFoldersCount };
+  }
+
+  // ------------------------------------------------------------------------
   // Draft & Preferences
   // ------------------------------------------------------------------------
 
@@ -440,9 +562,105 @@ export function createStorage(backingStore = getDefaultStorage()) {
     reorderSession,
     deleteSession,
     restoreStarterSessions,
+    exportData,
+    importData,
     loadDraft,
     saveDraft,
     loadPrefs,
     savePrefs,
   };
 }
+
+/**
+ * Parse and validate an imported JSON string (or object/array) into normalized
+ * `{ folders, sessions }` ready for previewing and selective import.
+ */
+export function parseImportPayload(rawInput) {
+  let parsed = rawInput;
+  if (typeof rawInput === 'string') {
+    const trimmed = rawInput.trim();
+    if (!trimmed) {
+      throw new Error('Paste or choose a JSON file first.');
+    }
+    try {
+      parsed = JSON.parse(trimmed);
+    } catch {
+      throw new Error('Invalid JSON format. Please check the file or pasted text.');
+    }
+  }
+
+  if (!parsed || typeof parsed !== 'object') {
+    throw new Error('JSON must contain an object or an array of workout sessions.');
+  }
+
+  let rawFolders = [];
+  let rawSessions = [];
+
+  if (Array.isArray(parsed)) {
+    rawSessions = parsed;
+  } else if (Array.isArray(parsed.sessions)) {
+    rawSessions = parsed.sessions;
+    if (Array.isArray(parsed.folders)) {
+      rawFolders = parsed.folders;
+    }
+  } else if (parsed.config && typeof parsed.config === 'object') {
+    // Support importing a single standalone session JSON object
+    rawSessions = [parsed];
+  } else {
+    throw new Error('No workout sessions found in this JSON.');
+  }
+
+  const folders = [];
+  const seenFolderIds = new Set();
+  for (let i = 0; i < rawFolders.length; i++) {
+    const f = rawFolders[i];
+    if (!f || typeof f !== 'object') continue;
+    const name = typeof f.name === 'string' ? f.name.trim().slice(0, 48) : '';
+    if (!name) continue;
+    const id =
+      typeof f.id === 'string' && f.id.trim() && !seenFolderIds.has(f.id.trim())
+        ? f.id.trim()
+        : `imp-folder-${i}`;
+    seenFolderIds.add(id);
+    folders.push({
+      id,
+      name,
+      order: Number.isFinite(Number(f.order)) ? Number(f.order) : i,
+    });
+  }
+  folders.sort((a, b) => a.order - b.order);
+
+  const validFolderIds = new Set(folders.map((f) => f.id));
+  const sessions = [];
+  const seenSessionIds = new Set();
+
+  for (let i = 0; i < rawSessions.length; i++) {
+    const s = rawSessions[i];
+    if (!s || typeof s !== 'object') continue;
+    const hasConfig = s.config && typeof s.config === 'object';
+    const name = typeof s.name === 'string' ? s.name.trim().slice(0, 60) : '';
+    if (!name && !hasConfig) continue;
+
+    let id = typeof s.id === 'string' && s.id.trim() ? s.id.trim() : `imp-session-${i}`;
+    if (seenSessionIds.has(id)) {
+      id = `${id}-${i}`;
+    }
+    seenSessionIds.add(id);
+
+    sessions.push({
+      id,
+      name: name || `Imported Workout ${sessions.length + 1}`,
+      folderId: normalizeFolderId(s.folderId, validFolderIds),
+      order: Number.isFinite(Number(s.order)) ? Number(s.order) : i,
+      config: sanitizeConfig(hasConfig ? s.config : s),
+    });
+  }
+
+  if (sessions.length === 0) {
+    throw new Error('No valid workout sessions found in this JSON.');
+  }
+
+  sessions.sort((a, b) => a.order - b.order);
+  return { folders, sessions };
+}
+

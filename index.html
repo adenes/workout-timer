@@ -462,15 +462,25 @@
       </div>
       <div class="sheet-body">
         <div class="sessions-toolbar">
-          <button type="button" id="btn-new-folder" class="toolbar-pill-btn">
-            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
-              <line x1="12" y1="11" x2="12" y2="17" />
-              <line x1="9" y1="14" x2="15" y2="14" />
-            </svg>
-            <span>New Folder</span>
-          </button>
-          <span id="organize-hint" class="organize-hint" hidden>Reorder or move sessions</span>
+          <div class="sessions-toolbar-btns">
+            <button type="button" id="btn-new-folder" class="toolbar-pill-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z" />
+                <line x1="12" y1="11" x2="12" y2="17" />
+                <line x1="9" y1="14" x2="15" y2="14" />
+              </svg>
+              <span>New Folder</span>
+            </button>
+            <button type="button" id="btn-open-transfer" class="toolbar-pill-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="17 8 12 3 7 8" />
+                <line x1="12" y1="3" x2="12" y2="15" />
+              </svg>
+              <span>Import / Export</span>
+            </button>
+          </div>
+          <span id="organize-hint" class="organize-hint" hidden>Reorder or move</span>
         </div>
 
         <form id="form-new-folder" class="inline-folder-form" hidden>
@@ -557,6 +567,101 @@
         </div>
         <div id="rounds-list" class="rounds-list"></div>
         <button type="button" id="btn-rounds-done" class="btn btn--primary" style="width:100%;margin-top:6px;">Done</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ================================================================
+       MODAL: IMPORT & EXPORT JSON
+       ================================================================ -->
+  <div id="modal-transfer" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-transfer-title" hidden>
+    <div class="sheet">
+      <div class="sheet-header">
+        <h2 id="modal-transfer-title" class="sheet-title">Import &amp; Export</h2>
+        <button type="button" id="btn-close-transfer" class="icon-btn icon-btn--square" aria-label="Close import and export">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <div class="segmented-tabs" role="tablist" aria-label="Transfer mode">
+          <button type="button" id="tab-export" class="segmented-tab segmented-tab--active" role="tab" aria-selected="true" aria-controls="panel-export">Export JSON</button>
+          <button type="button" id="tab-import" class="segmented-tab" role="tab" aria-selected="false" aria-controls="panel-import">Import JSON</button>
+        </div>
+
+        <!-- Export Tab -->
+        <div id="panel-export" class="transfer-panel" role="tabpanel" aria-labelledby="tab-export">
+          <div class="selection-bar">
+            <span id="export-selection-count" class="selection-count">0 selected</span>
+            <div class="selection-bar-actions">
+              <button type="button" id="btn-export-select-all" class="text-link-btn">All</button>
+              <button type="button" id="btn-export-select-none" class="text-link-btn">None</button>
+            </div>
+          </div>
+
+          <div id="export-sessions-list" class="transfer-checklist"></div>
+
+          <div class="modal-actions-row">
+            <button type="button" id="btn-export-copy" class="btn btn--secondary">Copy JSON</button>
+            <button type="button" id="btn-export-download" class="btn btn--primary">Download .json</button>
+          </div>
+        </div>
+
+        <!-- Import Tab -->
+        <div id="panel-import" class="transfer-panel" role="tabpanel" aria-labelledby="tab-import" hidden>
+          <!-- Stage 1: Choose file or paste JSON -->
+          <div id="import-source-stage" class="transfer-stage">
+            <input type="file" id="input-import-file" accept=".json,application/json" hidden />
+            <button type="button" id="btn-import-pick-file" class="file-drop-btn">
+              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+                <polyline points="7 10 12 15 17 10" />
+                <line x1="12" y1="15" x2="12" y2="3" />
+              </svg>
+              <span>Choose .json File</span>
+            </button>
+
+            <div class="transfer-divider"><span>or paste JSON</span></div>
+
+            <textarea
+              id="input-import-json"
+              class="json-textarea"
+              rows="5"
+              placeholder='{"sessions": [...]}'
+              aria-label="Paste workout sessions JSON"
+              spellcheck="false"
+            ></textarea>
+
+            <p id="import-error" class="form-error" role="alert" hidden></p>
+
+            <button type="button" id="btn-import-parse" class="btn btn--primary" style="width:100%;">Preview Sessions</button>
+          </div>
+
+          <!-- Stage 2: Preview & Select sessions to import -->
+          <div id="import-preview-stage" class="transfer-stage" hidden>
+            <div class="selection-bar">
+              <span id="import-selection-count" class="selection-count">0 selected</span>
+              <div class="selection-bar-actions">
+                <button type="button" id="btn-import-select-all" class="text-link-btn">All</button>
+                <button type="button" id="btn-import-select-none" class="text-link-btn">None</button>
+              </div>
+            </div>
+
+            <div id="import-sessions-list" class="transfer-checklist"></div>
+
+            <label class="checkbox-option" for="toggle-import-overwrite">
+              <input type="checkbox" id="toggle-import-overwrite" />
+              <span>Overwrite existing sessions with matching ID</span>
+            </label>
+
+            <div class="modal-actions-row">
+              <button type="button" id="btn-import-back" class="btn btn--secondary">Back</button>
+              <button type="button" id="btn-import-confirm" class="btn btn--primary">Import</button>
+            </div>
+          </div>
+        </div>
       </div>
     </div>
   </div>
