@@ -119,6 +119,10 @@ html {
   -webkit-text-size-adjust: 100%;
   background-color: var(--bg-base);
   color-scheme: dark;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
 }
 
 body {
@@ -126,9 +130,10 @@ body {
   background-color: var(--bg-base);
   color: var(--text-primary);
   line-height: 1.45;
-  min-height: 100vh;
-  min-height: 100dvh;
-  overflow-x: hidden;
+  height: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  overscroll-behavior: none;
   -webkit-font-smoothing: antialiased;
   -moz-osx-font-smoothing: grayscale;
   touch-action: manipulation;
@@ -195,27 +200,28 @@ input:focus-visible {
   z-index: 1;
   width: 100%;
   max-width: 520px;
-  min-height: 100vh;
-  min-height: 100dvh;
+  height: 100%;
+  height: 100dvh;
   margin: 0 auto;
+  overflow: hidden;
   padding:
-    calc(env(safe-area-inset-top, 0px) + 16px)
+    calc(env(safe-area-inset-top, 0px) + 12px)
     max(16px, env(safe-area-inset-right))
-    calc(env(safe-area-inset-bottom, 0px) + 20px)
+    calc(env(safe-area-inset-bottom, 0px) + 14px)
     max(16px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
 }
 
-/* Extra top clearance when launched as an installed PWA (clears iOS translucent status-bar blur) */
+/* Subtle extra clearance in installed standalone PWA mode */
 @media (display-mode: standalone) {
   .app-shell {
-    padding-top: calc(env(safe-area-inset-top, 0px) + 36px);
+    padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
   }
 }
 
 body.is-standalone .app-shell {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 36px);
+  padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
 }
 
 /* ==========================================================================
@@ -226,6 +232,8 @@ body.is-standalone .app-shell {
   display: flex;
   flex-direction: column;
   flex: 1;
+  min-height: 0;
+  overflow: hidden;
   animation: fadeSlideIn 260ms var(--ease-out);
 }
 
@@ -427,6 +435,14 @@ body.is-standalone .app-shell {
   flex-direction: column;
   gap: 10px;
   flex: 1;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.setup-main:has(.rounds-card[data-open="true"]) {
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
 }
 
 .param-grid {
@@ -912,12 +928,9 @@ body.is-standalone .app-shell {
    ========================================================================== */
 
 .setup-footer {
-  position: sticky;
-  bottom: 0;
-  margin-top: 12px;
-  padding-top: 10px;
-  padding-bottom: max(4px, env(safe-area-inset-bottom));
-  background: linear-gradient(180deg, transparent 0%, var(--bg-base) 26%);
+  flex-shrink: 0;
+  margin-top: 10px;
+  padding-top: 8px;
   display: grid;
   grid-template-columns: auto 1fr;
   gap: 10px;
@@ -1679,12 +1692,12 @@ body.is-standalone .app-shell {
 
 @media (display-mode: standalone) {
   .toast {
-    top: calc(env(safe-area-inset-top, 0px) + 34px);
+    top: calc(env(safe-area-inset-top, 0px) + 18px);
   }
 }
 
 body.is-standalone .toast {
-  top: calc(env(safe-area-inset-top, 0px) + 34px);
+  top: calc(env(safe-area-inset-top, 0px) + 18px);
 }
 
 .toast--visible {

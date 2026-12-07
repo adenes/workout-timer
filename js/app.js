@@ -908,6 +908,18 @@ el.btnPwaUpdate.addEventListener('click', () => {
   pwa.applyUpdate();
 });
 
+// Prevent iOS rubber-band scrolling outside overflowing lists/modals
+document.addEventListener(
+  'touchmove',
+  (e) => {
+    const scrollable = e.target.closest?.('.sheet-body, .rounds-list, .setup-main');
+    if (!scrollable || scrollable.scrollHeight <= scrollable.clientHeight) {
+      e.preventDefault();
+    }
+  },
+  { passive: false }
+);
+
 // Initial render
 bindStepperButtons();
 bindDirectNumericInputs();
