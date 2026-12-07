@@ -1672,6 +1672,66 @@ input:focus-visible {
 }
 
 /* ==========================================================================
+   PWA Update Banner & iOS Install Guide
+   ========================================================================== */
+
+.ios-install-intro {
+  font-size: 0.9rem;
+  color: var(--text-secondary);
+  line-height: 1.5;
+}
+
+.ios-install-steps {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding-left: 20px;
+  margin: 4px 0 8px;
+  font-size: 0.9rem;
+  color: var(--text-primary);
+  line-height: 1.5;
+}
+
+.pwa-update-banner {
+  position: fixed;
+  bottom: max(16px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 55;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px 10px 16px;
+  border-radius: var(--radius-pill);
+  background: var(--bg-elevated);
+  border: 1px solid var(--border-strong);
+  box-shadow: 0 14px 36px hsla(222, 40%, 2%, 0.72);
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+}
+
+.pwa-update-btn {
+  height: 30px;
+  padding: 0 12px;
+  border-radius: var(--radius-pill);
+  background: var(--accent-active);
+  color: #fff;
+  font-size: 0.78rem;
+  font-weight: 700;
+  transition: background var(--duration-fast) ease, transform 90ms ease;
+}
+
+.pwa-update-btn:hover {
+  background: var(--accent-active-hover);
+}
+
+.pwa-update-btn:active {
+  transform: scale(0.95);
+}
+
+/* ==========================================================================
    Reduced Motion
    ========================================================================== */
 

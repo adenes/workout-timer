@@ -5,11 +5,13 @@
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <meta name="description" content="Cadence is a straightforward mobile-friendly interval workout timer with custom round titles, saved sessions in local storage, audible cues, and screen wake lock." />
   <meta name="theme-color" content="#111419" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <meta name="apple-mobile-web-app-title" content="Cadence" />
   <title>Cadence — Workout Timer</title>
   <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./icons/apple-touch-icon.png" />
   <link rel="manifest" href="./manifest.json" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -40,6 +42,21 @@
         </div>
 
         <div class="header-actions">
+          <button
+            type="button"
+            id="btn-install-app"
+            class="icon-btn icon-btn--square"
+            aria-label="Install app"
+            title="Install app"
+            hidden
+          >
+            <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
+              <polyline points="7 10 12 15 17 10" />
+              <line x1="12" y1="15" x2="12" y2="3" />
+            </svg>
+          </button>
+
           <button
             type="button"
             id="btn-open-sessions"
@@ -483,6 +500,38 @@
         </div>
       </form>
     </div>
+  </div>
+
+  <!-- ================================================================
+       MODAL: iOS SAFARI INSTALL GUIDE
+       ================================================================ -->
+  <div id="modal-ios-install" class="modal-backdrop" role="dialog" aria-modal="true" aria-labelledby="modal-ios-install-title" hidden>
+    <div class="sheet">
+      <div class="sheet-header">
+        <h2 id="modal-ios-install-title" class="sheet-title">Install Cadence</h2>
+        <button type="button" id="btn-close-ios-install" class="icon-btn icon-btn--square" aria-label="Close install instructions">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <line x1="18" y1="6" x2="6" y2="18" />
+            <line x1="6" y1="6" x2="18" y2="18" />
+          </svg>
+        </button>
+      </div>
+      <div class="sheet-body">
+        <p class="ios-install-intro">Add Cadence to your Home Screen for full-screen workouts and offline access:</p>
+        <ol class="ios-install-steps">
+          <li>Tap the <strong>Share</strong> button in Safari&rsquo;s toolbar.</li>
+          <li>Scroll down and tap <strong>Add to Home Screen</strong>.</li>
+          <li>Tap <strong>Add</strong> in the top-right corner.</li>
+        </ol>
+        <button type="button" id="btn-ios-install-done" class="btn btn--primary" style="width:100%;">Got it</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- PWA Update Ready Banner -->
+  <div id="pwa-update-banner" class="pwa-update-banner" role="status" aria-live="polite" hidden>
+    <span>New version available</span>
+    <button type="button" id="btn-pwa-update" class="pwa-update-btn">Update</button>
   </div>
 
   <!-- Toast feedback -->

@@ -15,6 +15,7 @@ import {
 import { createStorage } from './storage.js';
 import { AudioCuePlayer } from './audio.js';
 import { WakeLockManager } from './wake-lock.js';
+import { initPWA } from './pwa.js';
 
 const RING_RADIUS = 128;
 const RING_CIRCUMFERENCE = 2 * Math.PI * RING_RADIUS;
@@ -30,6 +31,7 @@ const el = {
   viewComplete: document.getElementById('view-complete'),
 
   // Setup header & summary
+  btnInstallApp: document.getElementById('btn-install-app'),
   btnOpenSessions: document.getElementById('btn-open-sessions'),
   sessionsCountBadge: document.getElementById('sessions-count-badge'),
   btnToggleSoundSetup: document.getElementById('btn-toggle-sound-setup'),
@@ -105,6 +107,13 @@ const el = {
   saveSummaryBox: document.getElementById('save-summary-box'),
   btnSavePrimary: document.getElementById('btn-save-primary'),
   btnSaveAsNew: document.getElementById('btn-save-as-new'),
+
+  modalIosInstall: document.getElementById('modal-ios-install'),
+  btnCloseIosInstall: document.getElementById('btn-close-ios-install'),
+  btnIosInstallDone: document.getElementById('btn-ios-install-done'),
+
+  pwaUpdateBanner: document.getElementById('pwa-update-banner'),
+  btnPwaUpdate: document.getElementById('btn-pwa-update'),
 
   toast: document.getElementById('toast'),
 };
@@ -468,7 +477,7 @@ function openModal(modalEl) {
 
 function closeModal(modalEl) {
   modalEl.hidden = true;
-  if (el.modalSessions.hidden && el.modalSave.hidden) {
+  if (el.modalSessions.hidden && el.modalSave.hidden && el.modalIosInstall.hidden) {
     document.body.style.overflow = '';
   }
 }
@@ -833,6 +842,7 @@ document.addEventListener('keydown', (e) => {
   if (e.key === 'Escape') {
     if (!el.modalSave.hidden) closeModal(el.modalSave);
     if (!el.modalSessions.hidden) closeModal(el.modalSessions);
+    if (!el.modalIosInstall.hidden) closeModal(el.modalIosInstall);
     return;
   }
 
@@ -854,6 +864,46 @@ document.addEventListener('keydown', (e) => {
       toggleSound();
     }
   }
+});
+
+// Progressive Web App (install prompt, offline service worker, update banner)
+const pwa = initPWA({
+  onInstallAvailable: () => {
+    el.btnInstallApp.hidden = false;
+  },
+  onInstalled: () => {
+    el.btnInstallApp.hidden = true;
+    closeModal(el.modalIosInstall);
+    showToast('Cadence installed');
+  },
+  onUpdateAvailable: () => {
+    el.pwaUpdateBanner.hidden = false;
+  },
+  onOfflineChange: (offline) => {
+    if (offline) {
+      showToast('Offline mode — timer ready');
+    }
+  },
+});
+
+el.btnInstallApp.addEventListener('click', async () => {
+  const result = await pwa.promptInstall();
+  if (result.outcome === 'ios-guide') {
+    openModal(el.modalIosInstall);
+  } else if (result.outcome === 'accepted') {
+    el.btnInstallApp.hidden = true;
+  }
+});
+
+el.btnCloseIosInstall.addEventListener('click', () => closeModal(el.modalIosInstall));
+el.btnIosInstallDone.addEventListener('click', () => closeModal(el.modalIosInstall));
+el.modalIosInstall.addEventListener('click', (e) => {
+  if (e.target === el.modalIosInstall) closeModal(el.modalIosInstall);
+});
+
+el.btnPwaUpdate.addEventListener('click', () => {
+  el.pwaUpdateBanner.hidden = true;
+  pwa.applyUpdate();
 });
 
 // Initial render

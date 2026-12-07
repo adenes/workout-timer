@@ -8,6 +8,7 @@ A straightforward, mobile-first interval workout timer webapp built with semanti
 - **Optional Round Titles**: Name each round (e.g. *Push-ups*, *Squats*, *Plank*) to see the active exercise and an **Up Next** preview during rest intervals.
 - **Save & Load Sessions**: Save, update, load, and delete custom workout presets in `localStorage` (comes with three ready-to-use starter templates).
 - **Mobile Screen Wake Lock**: Keeps the screen awake during active workouts using the native Screen Wake Lock API (with automatic `visibilitychange` re-acquisition) and a silent looping inline video fallback for older mobile browsers.
+- **Installable Offline PWA**: Includes a Web App Manifest, adaptive/Apple Touch PNG icons, an offline-first Service Worker (`sw.js`) with update notifications, and in-app install support for Android, desktop Chromium, and iOS Safari.
 - **Audible Notifications**: Zero-dependency Web Audio API tone synthesizer plays distinct cues at the end of every countdown (Active start, Rest, Cycle Rest, Workout Complete) plus optional 3-2-1 warning pips and haptic feedback.
 - **Drift-Free Timing**: Driven by monotonic wall-clock timestamps so mobile browser throttling never introduces timing drift.
 
