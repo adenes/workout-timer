@@ -207,21 +207,21 @@ input:focus-visible {
   padding:
     calc(env(safe-area-inset-top, 0px) + 12px)
     max(16px, env(safe-area-inset-right))
-    calc(env(safe-area-inset-bottom, 0px) + 14px)
+    max(14px, env(safe-area-inset-bottom, 0px))
     max(16px, env(safe-area-inset-left));
   display: flex;
   flex-direction: column;
 }
 
-/* Subtle extra clearance in installed standalone PWA mode */
+/* Clearance in installed standalone PWA mode to clear iOS status-bar blur */
 @media (display-mode: standalone) {
   .app-shell {
-    padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
+    padding-top: calc(env(safe-area-inset-top, 0px) + 24px);
   }
 }
 
 body.is-standalone .app-shell {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 16px);
+  padding-top: calc(env(safe-area-inset-top, 0px) + 24px);
 }
 
 /* ==========================================================================
@@ -433,10 +433,14 @@ body.is-standalone .app-shell {
 .setup-main {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 9px;
   flex: 1;
   min-height: 0;
   overflow: hidden;
+}
+
+.setup-main > * {
+  flex-shrink: 0;
 }
 
 .setup-main:has(.rounds-card[data-open="true"]) {
@@ -448,7 +452,7 @@ body.is-standalone .app-shell {
 .param-grid {
   display: grid;
   grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 10px;
+  gap: 9px;
 }
 
 .param-card {
@@ -456,8 +460,8 @@ body.is-standalone .app-shell {
   display: flex;
   flex-direction: column;
   justify-content: space-between;
-  gap: 8px;
-  padding: 12px;
+  gap: 6px;
+  padding: 11px 12px;
   border-radius: var(--radius-md);
   background: linear-gradient(180deg, var(--bg-surface-top) 0%, var(--bg-surface) 100%);
   border: 1px solid var(--border-subtle);
@@ -1692,12 +1696,12 @@ body.is-standalone .app-shell {
 
 @media (display-mode: standalone) {
   .toast {
-    top: calc(env(safe-area-inset-top, 0px) + 18px);
+    top: calc(env(safe-area-inset-top, 0px) + 24px);
   }
 }
 
 body.is-standalone .toast {
-  top: calc(env(safe-area-inset-top, 0px) + 18px);
+  top: calc(env(safe-area-inset-top, 0px) + 24px);
 }
 
 .toast--visible {
