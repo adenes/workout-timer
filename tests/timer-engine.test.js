@@ -196,6 +196,49 @@ describe('TimerEngine', () => {
 
     engine.stop();
   });
+
+  it('prepare() loads step 0 paused without cues and emits start when resumed', () => {
+    let clock = 500;
+    const events = [];
+    const engine = new TimerEngine(
+      {
+        prepSeconds: 3,
+        activeSeconds: 5,
+        restSeconds: 0,
+        rounds: 1,
+        cycles: 1,
+        cycleRestSeconds: 0,
+        roundTitles: ['Kettlebell Swing'],
+      },
+      {
+        onStepChange: (step, _prev, reason) => events.push(`${reason}:${step.phase}`),
+      },
+      { now: () => clock, tickIntervalMs: 999999 }
+    );
+
+    engine.prepare();
+    assert.equal(engine.status, 'paused');
+    assert.equal(engine.getState().awaitingStart, true);
+    assert.equal(engine.getState().stepRemainingMs, 3000);
+    assert.deepEqual(events, [], 'prepare() must not fire start cue before user presses play');
+
+    // Time passing while waiting for user does not tick down
+    clock = 5000;
+    engine.tick();
+    assert.equal(engine.getState().stepRemainingMs, 3000);
+
+    // Pressing Play calls resume() -> emits start and begins counting down
+    engine.resume();
+    assert.equal(engine.status, 'running');
+    assert.equal(engine.getState().awaitingStart, false);
+    assert.deepEqual(events, ['start:prep']);
+
+    clock = 6000;
+    engine.tick();
+    assert.equal(engine.getState().stepRemainingMs, 2000);
+
+    engine.stop();
+  });
 });
 
 describe('storage persistence', () => {

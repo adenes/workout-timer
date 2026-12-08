@@ -1012,6 +1012,17 @@ body.is-standalone .app-shell {
   max-width: 100%;
 }
 
+.workout-queue-meta {
+  font-size: 0.72rem;
+  font-weight: 600;
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
+}
+
 /* Center Timer Stage */
 .timer-stage {
   display: flex;
@@ -1126,6 +1137,11 @@ body.is-standalone .app-shell {
   background: var(--accent-prep-soft);
   padding: 3px 10px;
   border-radius: var(--radius-pill);
+}
+
+.paused-tag--ready {
+  color: var(--accent-complete);
+  background: var(--accent-complete-soft);
 }
 
 .counter-pills {

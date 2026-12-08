@@ -68,6 +68,7 @@ const el = {
   // Workout view
   btnExitWorkout: document.getElementById('btn-exit-workout'),
   workoutSessionTitle: document.getElementById('workout-session-title'),
+  workoutQueueMeta: document.getElementById('workout-queue-meta'),
   btnToggleSoundWorkout: document.getElementById('btn-toggle-sound-workout'),
   phaseBadge: document.getElementById('phase-badge'),
   exerciseHeading: document.getElementById('exercise-heading'),
@@ -173,6 +174,7 @@ const state = {
   exportSelectedIds: new Set(),
   importParsed: null,
   importSelectedIds: new Set(),
+  folderQueue: null,
   engine: null,
   toastTimer: null,
   pulseTimer: null,
@@ -787,6 +789,17 @@ function createFolderGroupElement(folder, folderSessions, folderIdx, totalFolder
 
       fActions.append(upBtn, downBtn, renameBtn, delBtn);
       header.appendChild(fActions);
+    } else if (folderSessions.length > 0) {
+      const playFolderBtn = document.createElement('button');
+      playFolderBtn.type = 'button';
+      playFolderBtn.className = 'session-action-btn session-action-btn--play';
+      playFolderBtn.setAttribute('aria-label', `Play folder ${folder.name}`);
+      playFolderBtn.title = `Play folder (${folderSessions.length})`;
+      playFolderBtn.innerHTML = ICONS.play;
+      playFolderBtn.addEventListener('click', () => {
+        startFolderSequence(folder, folderSessions);
+      });
+      header.appendChild(playFolderBtn);
     }
   }
 
@@ -1274,7 +1287,7 @@ function handleSaveSession({ asNew = false } = {}) {
 // ==========================================================================
 
 function renderWorkoutTick(tickState) {
-  const { step, nextStep, status } = tickState;
+  const { step, nextStep, status, awaitingStart } = tickState;
   if (!step) return;
 
   document.body.setAttribute('data-phase', step.phase);
@@ -1293,6 +1306,14 @@ function renderWorkoutTick(tickState) {
     el.upNextTitle.textContent =
       nextStep.phase === 'active' ? nextStep.title : nextStep.label;
     el.upNextDuration.textContent = formatDuration(nextStep.duration);
+  } else if (
+    state.folderQueue &&
+    state.folderQueue.currentIndex + 1 < state.folderQueue.sessions.length
+  ) {
+    const nextQueued = state.folderQueue.sessions[state.folderQueue.currentIndex + 1];
+    const nextSched = buildWorkoutSchedule(nextQueued.config);
+    el.upNextTitle.textContent = `Next: ${nextQueued.name}`;
+    el.upNextDuration.textContent = formatDuration(nextSched.totalSeconds);
   } else {
     el.upNextTitle.textContent = 'Finish Workout';
     el.upNextDuration.textContent = 'Done';
@@ -1303,12 +1324,17 @@ function renderWorkoutTick(tickState) {
   el.overallElapsed.textContent = `${formatDuration(Math.floor(tickState.overallElapsedMs / 1000))} elapsed`;
   el.overallRemaining.textContent = `${formatDuration(Math.ceil(tickState.overallRemainingMs / 1000))} left`;
 
-  // Pause UI
+  // Pause / Ready UI
   const isPaused = status === 'paused';
   el.pausedTag.hidden = !isPaused;
+  el.pausedTag.textContent = awaitingStart ? 'Ready' : 'Paused';
+  el.pausedTag.classList.toggle('paused-tag--ready', Boolean(awaitingStart));
   el.iconPause.toggleAttribute('hidden', isPaused);
   el.iconPlay.toggleAttribute('hidden', !isPaused);
-  el.btnPauseResume.setAttribute('aria-label', isPaused ? 'Resume workout' : 'Pause workout');
+  el.btnPauseResume.setAttribute(
+    'aria-label',
+    isPaused ? (awaitingStart ? 'Start workout' : 'Resume workout') : 'Pause workout'
+  );
 }
 
 function pulseCountdown() {
@@ -1319,10 +1345,40 @@ function pulseCountdown() {
   }, 160);
 }
 
-function startWorkout() {
-  // Unlock mobile audio & request Screen Wake Lock directly inside user tap
-  audio.unlock();
-  wakeLock.enable();
+function startFolderSequence(folder, folderSessions) {
+  if (!folderSessions || folderSessions.length === 0) return;
+
+  state.folderQueue = {
+    folderId: folder.id,
+    folderName: folder.name,
+    sessions: folderSessions.map((s) => ({
+      ...s,
+      config: sanitizeConfig(s.config),
+    })),
+    currentIndex: 0,
+    completedStats: { totalSeconds: 0, activeCount: 0, cycles: 0 },
+  };
+
+  loadSession(state.folderQueue.sessions[0]);
+  closeModal(el.modalSessions);
+  startWorkout({ autoStart: true, preserveQueue: true });
+}
+
+function startWorkout(options = {}) {
+  const autoStart = options?.autoStart !== false;
+  const preserveQueue = options?.preserveQueue === true;
+
+  if (!preserveQueue) {
+    state.folderQueue = null;
+  }
+
+  if (autoStart) {
+    // Unlock mobile audio & request Screen Wake Lock directly inside user tap
+    audio.unlock();
+    wakeLock.enable();
+  } else {
+    wakeLock.disable();
+  }
 
   if (state.engine) {
     state.engine.stop();
@@ -1330,6 +1386,16 @@ function startWorkout() {
 
   const sessionTitle = getCurrentSessionLabel();
   el.workoutSessionTitle.textContent = sessionTitle;
+
+  if (state.folderQueue) {
+    const q = state.folderQueue;
+    el.workoutQueueMeta.textContent = `${q.folderName} · ${q.currentIndex + 1} / ${q.sessions.length}`;
+    el.workoutQueueMeta.hidden = false;
+  } else {
+    el.workoutQueueMeta.textContent = '';
+    el.workoutQueueMeta.hidden = true;
+  }
+
   setView('workout');
 
   state.engine = new TimerEngine(state.config, {
@@ -1365,6 +1431,32 @@ function startWorkout() {
     onComplete: (summary) => {
       audio.play('complete');
       wakeLock.disable();
+
+      if (state.folderQueue) {
+        const q = state.folderQueue;
+        q.completedStats.totalSeconds += summary.totalSeconds;
+        q.completedStats.activeCount += summary.activeCount;
+        q.completedStats.cycles += summary.cycles;
+
+        if (q.currentIndex + 1 < q.sessions.length) {
+          q.currentIndex += 1;
+          const nextSession = q.sessions[q.currentIndex];
+          loadSession(nextSession);
+          startWorkout({ autoStart: false, preserveQueue: true });
+          showToast(`Next up: "${nextSession.name}" — tap Play to start`);
+          return;
+        }
+
+        el.completeSessionName.textContent = `${q.folderName} · ${q.sessions.length} ${
+          q.sessions.length === 1 ? 'session' : 'sessions'
+        }`;
+        el.statTotalTime.textContent = formatDuration(q.completedStats.totalSeconds);
+        el.statRounds.textContent = String(q.completedStats.activeCount);
+        el.statCycles.textContent = String(q.completedStats.cycles);
+        setView('complete');
+        return;
+      }
+
       el.completeSessionName.textContent = sessionTitle;
       el.statTotalTime.textContent = formatDuration(summary.totalSeconds);
       el.statRounds.textContent = String(summary.activeCount);
@@ -1373,7 +1465,11 @@ function startWorkout() {
     },
   });
 
-  state.engine.start();
+  if (autoStart) {
+    state.engine.start();
+  } else {
+    state.engine.prepare();
+  }
 }
 
 function exitWorkout() {
@@ -1381,6 +1477,7 @@ function exitWorkout() {
     state.engine.stop();
     state.engine = null;
   }
+  state.folderQueue = null;
   wakeLock.disable();
   setView('setup');
 }
@@ -1667,7 +1764,7 @@ el.btnImportConfirm.addEventListener('click', () => {
 });
 
 // Start / Workout / Complete actions
-el.btnStartWorkout.addEventListener('click', startWorkout);
+el.btnStartWorkout.addEventListener('click', () => startWorkout());
 el.btnExitWorkout.addEventListener('click', exitWorkout);
 el.btnPauseResume.addEventListener('click', () => {
   audio.unlock();
@@ -1679,8 +1776,18 @@ el.btnPauseResume.addEventListener('click', () => {
 el.btnPrevStep.addEventListener('click', () => state.engine?.prevStep());
 el.btnNextStep.addEventListener('click', () => state.engine?.nextStep());
 
-el.btnCompleteSetup.addEventListener('click', () => setView('setup'));
-el.btnCompleteRepeat.addEventListener('click', startWorkout);
+el.btnCompleteSetup.addEventListener('click', () => {
+  state.folderQueue = null;
+  setView('setup');
+});
+el.btnCompleteRepeat.addEventListener('click', () => {
+  if (state.folderQueue) {
+    const q = state.folderQueue;
+    startFolderSequence({ id: q.folderId, name: q.folderName }, q.sessions);
+  } else {
+    startWorkout();
+  }
+});
 
 // Keyboard shortcuts (desktop convenience)
 document.addEventListener('keydown', (e) => {

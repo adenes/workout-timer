@@ -254,6 +254,7 @@ export class TimerEngine {
     this.stepEndTime = null;
     this.lastBeepSecond = null;
     this.intervalId = null;
+    this._awaitingInitialStart = false;
   }
 
   get currentStep() {
@@ -264,8 +265,24 @@ export class TimerEngine {
     return this.schedule.steps[this.stepIndex + 1] ?? null;
   }
 
+  /**
+   * Load step 0 in a paused, ready-to-start state without starting the clock or playing cues.
+   * Calling resume() or togglePause() begins the countdown and emits the initial 'start' cue.
+   */
+  prepare() {
+    if (this.schedule.steps.length === 0) return;
+    this._stopLoop();
+    this.stepIndex = 0;
+    this.stepRemainingMs = this.schedule.steps[0].duration * 1000;
+    this.lastBeepSecond = null;
+    this.status = 'paused';
+    this._awaitingInitialStart = true;
+    this._emitTick();
+  }
+
   start() {
     if (this.schedule.steps.length === 0) return;
+    this._awaitingInitialStart = false;
     this.stepIndex = 0;
     this._enterStep(0, null, 'start');
     this.status = 'running';
@@ -284,6 +301,10 @@ export class TimerEngine {
 
   resume() {
     if (this.status !== 'paused') return;
+    if (this._awaitingInitialStart) {
+      this._awaitingInitialStart = false;
+      this.callbacks.onStepChange?.(this.currentStep, null, 'start');
+    }
     this.status = 'running';
     this.stepEndTime = this.now() + this.stepRemainingMs;
     this._startLoop();
@@ -405,6 +426,7 @@ export class TimerEngine {
 
     return {
       status: this.status,
+      awaitingStart: Boolean(this._awaitingInitialStart),
       step,
       nextStep: this.nextStepInfo,
       stepIndex: this.stepIndex,
@@ -420,6 +442,7 @@ export class TimerEngine {
   }
 
   _enterStep(index, prevStep, reason) {
+    this._awaitingInitialStart = false;
     this.stepIndex = index;
     const next = this.schedule.steps[index];
     this.stepRemainingMs = next ? next.duration * 1000 : 0;
