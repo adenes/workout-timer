@@ -68,8 +68,6 @@ const el = {
   // Workout view
   btnExitWorkout: document.getElementById('btn-exit-workout'),
   workoutSessionTitle: document.getElementById('workout-session-title'),
-  wakelockIndicator: document.getElementById('wakelock-indicator'),
-  wakelockText: document.getElementById('wakelock-text'),
   btnToggleSoundWorkout: document.getElementById('btn-toggle-sound-workout'),
   phaseBadge: document.getElementById('phase-badge'),
   exerciseHeading: document.getElementById('exercise-heading'),
@@ -183,10 +181,7 @@ const state = {
 audio.setEnabled(state.prefs.soundEnabled);
 audio.setCountdownBeeps(state.prefs.countdownBeeps);
 
-const wakeLock = new WakeLockManager(({ active }) => {
-  el.wakelockIndicator.classList.toggle('wakelock-indicator--on', active);
-  el.wakelockText.textContent = active ? 'Screen On' : 'Auto-Sleep';
-});
+const wakeLock = new WakeLockManager();
 
 // Initialize SVG ring geometry
 el.ringProgress.style.strokeDasharray = `${RING_CIRCUMFERENCE}`;

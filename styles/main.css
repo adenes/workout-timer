@@ -1003,36 +1003,13 @@ body.is-standalone .app-shell {
 }
 
 .workout-session-title {
-  font-size: 0.85rem;
+  font-size: 0.9rem;
   font-weight: 700;
   color: var(--text-secondary);
   white-space: nowrap;
   overflow: hidden;
   text-overflow: ellipsis;
   max-width: 100%;
-}
-
-.wakelock-indicator {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  font-size: 0.7rem;
-  font-weight: 600;
-  color: var(--text-muted);
-  padding: 2px 8px;
-  border-radius: var(--radius-pill);
-  background: hsla(220, 20%, 100%, 0.04);
-}
-
-.wakelock-indicator--on {
-  color: hsl(150, 56%, 56%);
-}
-
-.wakelock-dot {
-  width: 6px;
-  height: 6px;
-  border-radius: 50%;
-  background: currentColor;
 }
 
 /* Center Timer Stage */
