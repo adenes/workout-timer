@@ -29,6 +29,13 @@ describe('AudioCuePlayer non-exclusive mixing & recovery', () => {
     const prevAudio = globalThis.Audio;
     let htmlAudioUsed = false;
     let oscillatorsStarted = 0;
+    let compressorCreated = false;
+
+    const param = () => ({
+      setValueAtTime() {},
+      linearRampToValueAtTime() {},
+      exponentialRampToValueAtTime() {},
+    });
 
     class FakeAudioContext {
       constructor() {
@@ -48,10 +55,21 @@ describe('AudioCuePlayer non-exclusive mixing & recovery', () => {
       createBufferSource() {
         return { buffer: null, connect() {}, start() {} };
       }
+      createDynamicsCompressor() {
+        compressorCreated = true;
+        return {
+          threshold: param(),
+          knee: param(),
+          ratio: param(),
+          attack: param(),
+          release: param(),
+          connect() {},
+        };
+      }
       createOscillator() {
         return {
           type: 'sine',
-          frequency: { setValueAtTime() {} },
+          frequency: param(),
           connect() {},
           start() {
             oscillatorsStarted++;
@@ -61,11 +79,7 @@ describe('AudioCuePlayer non-exclusive mixing & recovery', () => {
       }
       createGain() {
         return {
-          gain: {
-            setValueAtTime() {},
-            linearRampToValueAtTime() {},
-            exponentialRampToValueAtTime() {},
-          },
+          gain: param(),
           connect() {},
         };
       }
@@ -83,7 +97,8 @@ describe('AudioCuePlayer non-exclusive mixing & recovery', () => {
       await new Promise((r) => setTimeout(r, 15));
 
       assert.equal(htmlAudioUsed, false, 'Must never create/play HTMLAudioElement');
-      assert.equal(oscillatorsStarted, 3, 'Should schedule all 3 start_active oscillators after resuming');
+      assert.equal(compressorCreated, true, 'Should route audio through master dynamics limiter');
+      assert.equal(oscillatorsStarted, 4, 'Should schedule all 4 start_active oscillators after resuming');
     } finally {
       globalThis.window = prevWindow;
       globalThis.Audio = prevAudio;

@@ -6,34 +6,47 @@
  * - Uses `navigator.audioSession.type = 'ambient'` so iOS mixes cues with
  *   other audio apps instead of pausing them
  * - Never plays HTML <audio> elements (which steal iOS exclusive media focus)
+ * - Uses sustained envelopes, ear-sensitive upper harmonics (1.3-2.6 kHz),
+ *   and a master dynamics compressor/limiter so cues cut clearly through loud music
  * - Handles both `suspended` and iOS-specific `interrupted` AudioContext states
- * - Awaits async `AudioContext.resume()` and recreates stuck contexts after backgrounding
  */
 
 const SAMPLE_RATE = 22050;
+const MASTER_BOOST = 1.65;
 
 const CUE_SPECS = {
-  tick: [{ freq: 880, start: 0, duration: 0.085, type: 'sine', gain: 0.22 }],
+  tick: [
+    { freq: 1046.5, start: 0, duration: 0.095, hold: 0.055, type: 'triangle', gain: 0.82 },
+    { freq: 2093.0, start: 0, duration: 0.09, hold: 0.045, type: 'sine', gain: 0.42 },
+  ],
   start_active: [
-    { freq: 659.25, start: 0, duration: 0.13, type: 'triangle', gain: 0.32 },
-    { freq: 987.77, start: 0.12, duration: 0.28, type: 'triangle', gain: 0.36 },
-    { freq: 1318.5, start: 0.12, duration: 0.24, type: 'sine', gain: 0.15 },
+    { freq: 880.0, start: 0, duration: 0.13, hold: 0.085, type: 'triangle', gain: 0.9 },
+    { freq: 1760.0, start: 0, duration: 0.12, hold: 0.075, type: 'sine', gain: 0.45 },
+    { freq: 1318.51, start: 0.125, duration: 0.34, hold: 0.22, type: 'triangle', gain: 1.0 },
+    { freq: 2637.02, start: 0.125, duration: 0.3, hold: 0.18, type: 'sine', gain: 0.5 },
   ],
   start_rest: [
-    { freq: 739.99, start: 0, duration: 0.14, type: 'sine', gain: 0.3 },
-    { freq: 523.25, start: 0.14, duration: 0.3, type: 'sine', gain: 0.3 },
+    { freq: 987.77, start: 0, duration: 0.15, hold: 0.095, type: 'triangle', gain: 0.9 },
+    { freq: 1975.53, start: 0, duration: 0.14, hold: 0.085, type: 'sine', gain: 0.38 },
+    { freq: 659.25, start: 0.145, duration: 0.34, hold: 0.22, type: 'triangle', gain: 0.95 },
+    { freq: 1318.51, start: 0.145, duration: 0.32, hold: 0.2, type: 'sine', gain: 0.44 },
   ],
   start_cycle_rest: [
-    { freq: 783.99, start: 0, duration: 0.13, type: 'sine', gain: 0.28 },
-    { freq: 659.25, start: 0.13, duration: 0.13, type: 'sine', gain: 0.28 },
-    { freq: 523.25, start: 0.26, duration: 0.36, type: 'sine', gain: 0.3 },
+    { freq: 1046.5, start: 0, duration: 0.14, hold: 0.09, type: 'triangle', gain: 0.88 },
+    { freq: 2093.0, start: 0, duration: 0.13, hold: 0.08, type: 'sine', gain: 0.36 },
+    { freq: 880.0, start: 0.14, duration: 0.14, hold: 0.09, type: 'triangle', gain: 0.88 },
+    { freq: 1760.0, start: 0.14, duration: 0.13, hold: 0.08, type: 'sine', gain: 0.36 },
+    { freq: 659.25, start: 0.28, duration: 0.38, hold: 0.25, type: 'triangle', gain: 0.95 },
+    { freq: 1318.51, start: 0.28, duration: 0.35, hold: 0.22, type: 'sine', gain: 0.42 },
   ],
   complete: [
-    { freq: 523.25, start: 0, duration: 0.16, type: 'triangle', gain: 0.28 },
-    { freq: 659.25, start: 0.13, duration: 0.16, type: 'triangle', gain: 0.28 },
-    { freq: 783.99, start: 0.26, duration: 0.18, type: 'triangle', gain: 0.32 },
-    { freq: 1046.5, start: 0.4, duration: 0.55, type: 'triangle', gain: 0.36 },
-    { freq: 523.25, start: 0.4, duration: 0.52, type: 'sine', gain: 0.16 },
+    { freq: 659.25, start: 0, duration: 0.15, hold: 0.095, type: 'triangle', gain: 0.86 },
+    { freq: 1318.51, start: 0, duration: 0.14, hold: 0.08, type: 'sine', gain: 0.35 },
+    { freq: 830.61, start: 0.13, duration: 0.15, hold: 0.095, type: 'triangle', gain: 0.88 },
+    { freq: 987.77, start: 0.26, duration: 0.17, hold: 0.11, type: 'triangle', gain: 0.92 },
+    { freq: 1318.51, start: 0.4, duration: 0.56, hold: 0.34, type: 'triangle', gain: 1.0 },
+    { freq: 2637.02, start: 0.4, duration: 0.5, hold: 0.28, type: 'sine', gain: 0.45 },
+    { freq: 659.25, start: 0.4, duration: 0.52, hold: 0.3, type: 'sine', gain: 0.45 },
   ],
 };
 
@@ -47,6 +60,7 @@ const VIBRATION_PATTERNS = {
 export class AudioCuePlayer {
   constructor() {
     this.ctx = null;
+    this.masterInput = null;
     this.enabled = true;
     this.countdownBeeps = true;
     this.keepAliveBound = false;
@@ -106,6 +120,26 @@ export class AudioCuePlayer {
     window.addEventListener('touchstart', recoverOnGesture, { passive: true, capture: true });
   }
 
+  _buildMasterBus(ctx) {
+    const masterGain = ctx.createGain();
+    masterGain.gain.setValueAtTime(MASTER_BOOST, ctx.currentTime);
+
+    if (typeof ctx.createDynamicsCompressor === 'function') {
+      const limiter = ctx.createDynamicsCompressor();
+      limiter.threshold.setValueAtTime(-4, ctx.currentTime);
+      limiter.knee.setValueAtTime(6, ctx.currentTime);
+      limiter.ratio.setValueAtTime(14, ctx.currentTime);
+      limiter.attack.setValueAtTime(0.002, ctx.currentTime);
+      limiter.release.setValueAtTime(0.08, ctx.currentTime);
+      masterGain.connect(limiter);
+      limiter.connect(ctx.destination);
+    } else {
+      masterGain.connect(ctx.destination);
+    }
+
+    return masterGain;
+  }
+
   _createAudioContext() {
     if (typeof window === 'undefined') return null;
     const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -114,6 +148,8 @@ export class AudioCuePlayer {
     this._configureAmbientSession();
 
     const ctx = new AudioCtx();
+    this.masterInput = this._buildMasterBus(ctx);
+
     ctx.onstatechange = () => {
       if (
         ctx.state === 'interrupted' &&
@@ -214,25 +250,32 @@ export class AudioCuePlayer {
   _scheduleWebAudioCue(cue) {
     const notes = CUE_SPECS[cue];
     if (!notes || !this.ctx) return false;
+    const output = this.masterInput || this.ctx.destination;
 
     const baseTime = this.ctx.currentTime + 0.005;
     for (const note of notes) {
       const start = baseTime + note.start;
+      const attackEnd = start + 0.008;
+      const holdEnd = Math.max(attackEnd, start + (note.hold ?? note.duration * 0.6));
+      const end = start + note.duration;
+
       const osc = this.ctx.createOscillator();
       const amp = this.ctx.createGain();
 
       osc.type = note.type;
       osc.frequency.setValueAtTime(note.freq, start);
 
+      // Fast attack, loud sustain plateau, smooth click-free decay
       amp.gain.setValueAtTime(0.0001, start);
-      amp.gain.linearRampToValueAtTime(note.gain, start + 0.012);
-      amp.gain.exponentialRampToValueAtTime(0.0001, start + note.duration);
+      amp.gain.linearRampToValueAtTime(note.gain, attackEnd);
+      amp.gain.setValueAtTime(note.gain, holdEnd);
+      amp.gain.exponentialRampToValueAtTime(0.0001, end);
 
       osc.connect(amp);
-      amp.connect(this.ctx.destination);
+      amp.connect(output);
 
       osc.start(start);
-      osc.stop(start + note.duration + 0.02);
+      osc.stop(end + 0.02);
     }
     return true;
   }
@@ -253,9 +296,9 @@ export class AudioCuePlayer {
    * Play a named audio cue:
    * - 'tick'             : 3-2-1 countdown warning pip
    * - 'start_active'     : Energizing ascending double-chime (Go / Active round)
-   * - 'start_rest'       : Warm descending double-tone (Rest begins)
-   * - 'start_cycle_rest' : Calm resonant triple-tone (Cycle complete, longer break)
-   * - 'complete'         : Victory arpeggio (Workout complete)
+   * - 'start_rest'       : Clear descending double-tone (Rest begins)
+   * - 'start_cycle_rest' : Resonant triple-tone (Cycle complete, longer break)
+   * - 'complete'         : Celebratory arpeggio (Workout complete)
    */
   play(cue) {
     if (!this.enabled) return;
