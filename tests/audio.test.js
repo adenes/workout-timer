@@ -1,32 +1,92 @@
 import { describe, it } from 'node:test';
 import assert from 'node:assert/strict';
-import { buildCueWavBytes, createCueWavDataUri } from '../js/audio.js';
+import { AudioCuePlayer } from '../js/audio.js';
 
-describe('audio PCM WAV fallback synthesis', () => {
-  it('generates valid RIFF/WAVE headers and non-zero samples for all cues', () => {
-    const cues = ['tick', 'start_active', 'start_rest', 'start_cycle_rest', 'complete'];
+describe('AudioCuePlayer non-exclusive mixing & recovery', () => {
+  it('sets navigator.audioSession.type to ambient so background music is never paused', () => {
+    const prevNavigator = globalThis.navigator;
+    const fakeSession = { type: 'auto' };
 
-    for (const cue of cues) {
-      const bytes = buildCueWavBytes(cue);
-      const header = String.fromCharCode(...bytes.slice(0, 4));
-      const format = String.fromCharCode(...bytes.slice(8, 12));
-      assert.equal(header, 'RIFF', `${cue} must start with RIFF`);
-      assert.equal(format, 'WAVE', `${cue} must have WAVE header`);
-      assert.ok(bytes.length > 44, `${cue} must contain PCM audio data`);
+    Object.defineProperty(globalThis, 'navigator', {
+      configurable: true,
+      value: { audioSession: fakeSession },
+    });
 
-      // Ensure synthesized samples are actually audible (non-zero)
-      const hasNonZero = bytes.slice(44).some((b) => b !== 0);
-      assert.ok(hasNonZero, `${cue} must contain non-zero waveform samples`);
-
-      const uri = createCueWavDataUri(cue);
-      assert.ok(uri.startsWith('data:audio/wav;base64,'));
+    try {
+      const player = new AudioCuePlayer();
+      assert.equal(fakeSession.type, 'ambient');
+      player.setEnabled(true);
+    } finally {
+      Object.defineProperty(globalThis, 'navigator', {
+        configurable: true,
+        value: prevNavigator,
+      });
     }
   });
 
-  it('generates a valid silent WAV for gesture priming', () => {
-    const bytes = buildCueWavBytes('silence');
-    assert.equal(String.fromCharCode(...bytes.slice(0, 4)), 'RIFF');
-    assert.equal(String.fromCharCode(...bytes.slice(8, 12)), 'WAVE');
-    assert.ok(bytes.slice(44).every((b) => b === 0), 'silence buffer should be zeroed');
+  it('recovers from iOS interrupted AudioContext and schedules tones without touching HTML Audio', async () => {
+    const prevWindow = globalThis.window;
+    const prevAudio = globalThis.Audio;
+    let htmlAudioUsed = false;
+    let oscillatorsStarted = 0;
+
+    class FakeAudioContext {
+      constructor() {
+        this.state = 'interrupted';
+        this.currentTime = 1.0;
+        this.destination = {};
+      }
+      async resume() {
+        this.state = 'running';
+      }
+      async close() {
+        this.state = 'closed';
+      }
+      createBuffer() {
+        return {};
+      }
+      createBufferSource() {
+        return { buffer: null, connect() {}, start() {} };
+      }
+      createOscillator() {
+        return {
+          type: 'sine',
+          frequency: { setValueAtTime() {} },
+          connect() {},
+          start() {
+            oscillatorsStarted++;
+          },
+          stop() {},
+        };
+      }
+      createGain() {
+        return {
+          gain: {
+            setValueAtTime() {},
+            linearRampToValueAtTime() {},
+            exponentialRampToValueAtTime() {},
+          },
+          connect() {},
+        };
+      }
+    }
+
+    globalThis.window = { AudioContext: FakeAudioContext };
+    globalThis.Audio = function () {
+      htmlAudioUsed = true;
+      throw new Error('HTML Audio must not be used');
+    };
+
+    try {
+      const player = new AudioCuePlayer();
+      player.play('start_active');
+      await new Promise((r) => setTimeout(r, 15));
+
+      assert.equal(htmlAudioUsed, false, 'Must never create/play HTMLAudioElement');
+      assert.equal(oscillatorsStarted, 3, 'Should schedule all 3 start_active oscillators after resuming');
+    } finally {
+      globalThis.window = prevWindow;
+      globalThis.Audio = prevAudio;
+    }
   });
 });
