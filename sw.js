@@ -5,7 +5,7 @@
  * GitHub Pages subpaths (/workout-timer/).
  */
 
-const APP_CACHE = 'cadence-app-v14';
+const APP_CACHE = 'cadence-app-v15';
 const FONT_CACHE = 'cadence-fonts-v1';
 const VALID_CACHES = new Set([APP_CACHE, FONT_CACHE]);
 
